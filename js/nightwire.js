@@ -66,6 +66,7 @@ const NW = (() => {
       Resolves true if it went through, false if the money wasn't there any more. */
   function spend(w, amt, build) {
     return DB.guard('w_' + w, s => {
+      if (preNight(s)) return null;
       const have = balance(s, w); if (have < amt) return null;
       const u = build(s); if (!u) return null;
       u['nw/bal/' + w] = { amt: cents(have - amt), at: Date.now() };
@@ -85,7 +86,11 @@ const NW = (() => {
   const isOut = (s, id) => !untouchable(id) && (!!(s.cast && s.cast[id] && s.cast[id].out) || loans(s).some(l => l.borrower === id && l.status === 'collections'));
   const FROZE = { fbi: 'by the FBI', court: 'by court order (an unpaid loan)', host: 'by the bank' };
   /** Why this person can't move money from this account right now (or null). A court freeze still lets you repay. */
+  /* Dec 14 (Jacob): no buying, sending, betting or borrowing before the host starts the night */
+  const preNight = s => Clock.read(s).state === 'before';
+  const PRE = "Nothing can be bought, sent, bet or borrowed until the night begins. Your money is safe: it unlocks the moment the host starts the clock.";
   function blockedWhy(s, me, w, repay) {
+    if (preNight(s)) return PRE;
     if (isOut(s, me.id)) return "You've been thrown out of the gala, so your account is locked for the rest of the night.";
     const f = frozen(s, w);
     if (f && !(repay && f.by === 'court')) return `This account is frozen ${FROZE[f.by] || ''}. You can still receive money, but you can't move any${f.by === 'court' ? ' except to repay the loan, which lifts the freeze' : ''}.`;
@@ -201,7 +206,7 @@ const NW = (() => {
       <div class="oz-as"><span><i class="oz-dot"></i>Shopping as <b>${esc(wname(w))}</b></span><span>Wallet <b data-count="${balance(s, w)}" data-count-k="band">${money(balance(s, w))}</b></span></div>
       <nav class="oz-depts" aria-label="Departments">${list.map(([k, l, ic, x]) => `<button type="button" data-nw-sub="${k}" aria-current="${ui.sub === k}">${ic}${l}${x}</button>`).join('')}</nav></div>`;
   }
-  const holdBox = (s, me, why) => `<div class="oz-hold">${IC.lock}<div><b>${isOut(s, me.id) ? 'Your account has been closed' : 'Your wallet is on hold'}</b><span>${esc(why)}</span></div></div>`;
+  const holdBox = (s, me, why) => `<div class="oz-hold">${IC.lock}<div><b>${preNight(s) ? 'Opens when the night begins' : isOut(s, me.id) ? 'Your account has been closed' : 'Your wallet is on hold'}</b><span>${esc(why)}</span></div></div>`;
   const backBtn = label => `<button type="button" class="oz-back" data-nw-back>${IC.back}${label}</button>`;
 
   /* ----- Shop: the market ----- */
@@ -636,6 +641,8 @@ const NW = (() => {
     if (typeof Casino !== 'undefined' && (ui.bsub === 'casino' || ui.sub === 'casino') && Casino.onClick(e, ctx)) return true;
     if ((el = q('[data-nw-lq]'))) { ui.lend.amt = Number(el.dataset.nwLq).toLocaleString('en-US'); return done(); }
     if ((el = q('[data-nw-lreq]'))) { ui.lreq = el.dataset.nwLreq; return done(); }
+    if (preNight(DB.fresh()) && (el = q('[data-nw-reqoffer],[data-nw-loanok],[data-nw-repay],[data-nw-favor],[data-nw-forgive],[data-nw-collect],[data-nw-court],[data-nw-name],[data-nw-buy],[data-nw-addpitch],[data-nw-accept]')))
+      return err(el.matches('[data-nw-buy]') ? 'buy' : el.matches('[data-nw-addpitch],[data-nw-accept]') ? 'sale' : 'loan', PRE);
     if ((el = q('[data-nw-reqoffer]'))) {
       const r = (N(DB.fresh()).loanreq || {})[el.dataset.nwReqoffer]; if (!r || !isLender(me)) return true;
       ui.lend.to = r.from; ui.lend.amt = Number(r.amt).toLocaleString('en-US'); ui.bsub = 'lend'; window.scrollTo(0, 0); return done();
@@ -827,6 +834,7 @@ const NW = (() => {
     const { me, ui } = ctx, kind = f.dataset.nwForm, w = walletOf(me), s = DB.fresh();
     const fail = m => { say(ui, kind, m); ctx.redraw(true); return true; }, ok = () => { ui.err = ''; if (document.activeElement) document.activeElement.blur(); ctx.redraw(true); return true; };
     if (kind === 'search') { if (document.activeElement) document.activeElement.blur(); return true; }
+    if (preNight(s) && kind !== 'chat') return fail(PRE);
     if (kind === 'send') {
       const amt = amount(ui.send.amt), to = ui.send.to;
       if (!to) return fail('Choose who to send to.');
