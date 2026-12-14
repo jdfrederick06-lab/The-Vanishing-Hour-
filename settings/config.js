@@ -26,8 +26,8 @@ const CONFIG = {
     appId: '1:856115224715:web:377d4f2bae9dbd834df48e'
   },
   /* The invitation and RSVP page (rsvp.html). Placeholders until January. */
-  /* Casting by Claude (Dec 13): the RSVP form offers "cast me within the hour" from this date, when the hourly
-     check-in starts. Before it, only links with ?castsoon (for testing) show it. */
+  /* Casting by Claude (Dec 13): the RSVP form always offers it; this is when the hourly check-in starts casting.
+     Before this date the form and the reply card say casting starts on it, instead of "within the hour". */
   AUTOCAST_FROM: '2027-02-01T00:00:00-05:00',
   INVITE: {
     DATE: 'A spring evening, 2027 · date to come',

@@ -63,7 +63,12 @@
     ['q5', 'Anything you would rather not do?', 'Speak in front of everyone, die early, be the villain…']
   ];
   /* the offer only shows once the hourly check-in is running (CONFIG.AUTOCAST_FROM), or on a ?castsoon test link */
-  const autoLive = /[?&]castsoon\b/.test(location.search) || Date.now() >= Date.parse(CONFIG.AUTOCAST_FROM || '2999-01-01');
+  /* the offer is always on (Dec 14, Jacob); Claude starts casting on CONFIG.AUTOCAST_FROM, so until then the
+     wording says when casting begins instead of promising "within the hour" */
+  const castFrom = Date.parse(CONFIG.AUTOCAST_FROM || '2000-01-01');
+  const early = () => Date.now() < castFrom;
+  const startDay = () => new Date(castFrom).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const autoLive = true;
   const blank = () => ({ first: '', last: '', pronouns: '', photo: '', reply: '', size: '', email: '', with: '', notes: '', plus: '', pfirst: '', plast: '', ppronouns: '', pemail: '', psize: '', auto: '', consent: '', q1: '', q2: '', q3: '', q4: '', q5: '', qplus: '' });
   const st = { step: 'form', err: '', f: blank() };
   /* a photo is shrunk on the phone before it's saved (max 480 px, JPEG), so a reply stays small */
@@ -238,7 +243,7 @@
     const b = st.back;
     const one = (c, who) => c ? `<div class="auto-char"><small>${esc(who)}</small><b>${esc(c.name)}</b><span>${esc(c.role || '')}</span><a class="btn auto-go" href="${esc(c.link)}">Meet ${who === 'Your character' ? 'your' : 'their'} character →</a></div>` : '';
     if (b && b.name) return `<div class="auto-res"><p class="auto-lead">Claude has chosen your part.</p>${one(b, 'Your character')}${r.plus ? one(b.plus, 'Your plus-one') : ''}<p class="auto-fine">Not what you hoped for? Open your character and ask for a different part. Your host will recast you personally.</p></div>`;
-    return `<div class="auto-res wait"><p class="auto-lead">Claude is choosing your character.</p><p>Check back here within the hour: your character will appear on this card${r.email ? ', and your host may email you too' : ''}.</p><button type="button" class="linkbtn" data-iv="recheck">Check now</button></div>`;
+    return `<div class="auto-res wait"><p class="auto-lead">${early() ? "You're in the casting queue." : 'Claude is choosing your character.'}</p><p>${early() ? `Claude starts casting on ${startDay()}. Within about an hour of that, your character will appear on this card` : 'Check back here within the hour: your character will appear on this card'}${r.email ? ', and your host may email you too' : ''}.</p><button type="button" class="linkbtn" data-iv="recheck">Check now</button></div>`;
   }
   function card() {
     const f = st.f, coming = f.reply === 'yes' || f.reply === 'maybe', autoLocked = !!(st.back && st.back.name);
@@ -278,8 +283,8 @@
         <label class="lab">Anyone you'd love a storyline with? <i>(optional)</i><input class="fld" name="with" placeholder="A friend, a roommate…" value="${esc(f.with)}" maxlength="140"></label>
         <label class="lab">Allergies, access needs, anything we should know? <i>(optional)</i><textarea class="fld" name="notes" rows="2" maxlength="400" placeholder="Stairs, food, anything your character shouldn't do…">${esc(f.notes)}</textarea></label>
         ${!autoLive && f.auto !== 'yes' ? '' : autoLocked ? `<div class="auto-done"><b>Cast by Claude</b><span>Your character has been chosen. To change it, use the invitation page for your character, or ask your host.</span></div>` : `
-        <fieldset class="set auto-set"><legend>Want your character within the hour? <i>(optional)</i></legend>
-          <span class="hint">Usually your host casts everyone by hand, a week or two before the night. If you'd rather know now, answer five quick questions and you'll be cast within about an hour.</span>
+        <fieldset class="set auto-set"><legend>${early() ? 'Want Claude to choose your character?' : 'Want your character within the hour?'} <i>(optional)</i></legend>
+          <span class="hint">Usually your host casts everyone by hand, a week or two before the night. ${early() ? `Or answer five quick questions and Claude will choose for you: casting starts ${startDay()}, and you'll have your character within about an hour of that.` : "If you'd rather know now, answer five quick questions and you'll be cast within about an hour."}</span>
           <div class="row2">${opt('auto', 'yes', 'Yes, cast me soon', '', f.auto === 'yes')}${opt('auto', 'no', 'No thanks, my host will', '', f.auto !== 'yes')}</div></fieldset>
         ${f.auto === 'yes' ? `<div class="auto-box">
           <p class="auto-ai"><b>How this works.</b> Fast casting is done by <b>Claude, an AI made by Anthropic</b>. Your reply and your answers below are shared with Claude, which picks the character that suits you best. Your host can still change it. If you'd like a different part once you see it, your host will recast you personally.</p>
