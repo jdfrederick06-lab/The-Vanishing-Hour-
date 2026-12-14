@@ -10,6 +10,9 @@
    ===================================================================== */
 (function () {
   let ME = Session.host();
+  /* "Stay signed in on this computer" (Dec 13): a fresh page (like the hourly casting check) opens straight
+     into the terminal. Only on a computer where the host ticked the box; "Sign out" forgets it. */
+  if (!ME) { try { const k = localStorage.getItem('vh:keephost'); if (k && G.hostByCode(k)) { Session.signIn(k); ME = Session.host(); } } catch (e) { } }
   let tab = 'tonight', filter = 'all', pq = '';
   const root = $('#root');
   const mark = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L28 15 L15 28 L2 15 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15 8 L22 15 L15 22 L8 15 Z" fill="currentColor"/></svg>';
@@ -41,6 +44,7 @@
           <div style="--d:1.1s"><span>status</span>awaiting host code<i class="ht-caret"></i></div>
         </div>
         <div><label class="lbl" for="hc">Host code</label><input class="field mono" id="hc" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXXX-00"></div>
+        <label class="check ht-keep"><input type="checkbox" id="hkeep"><span>Stay signed in on this computer <small>(only on your own computer: the hourly casting check needs it)</small></span></label>
         <button class="btn primary" type="submit">Open the terminal <kbd>Enter</kbd></button><div class="err" id="he" role="alert"></div><p class="ht-copy">${esc(COPYRIGHT)}</p></form></div>`;
     setTimeout(() => { const f = $('#hc'); if (f) f.focus(); }, 300);
     $('#hl').addEventListener('submit', e => {
@@ -51,6 +55,7 @@
       Boot.tryCode(v).then(r => {
         if (!r || r.kind !== 'host') return no("That isn't a host code.");
         Boot.remember('host', v);
+        try { if ($('#hkeep') && $('#hkeep').checked) localStorage.setItem('vh:keephost', normCode(v)); else localStorage.removeItem('vh:keephost'); } catch (e) { }
         if (Boot.locked) return location.reload();
         Session.signIn(v); ME = Session.host(); shell();
       }, () => no("That isn't a host code."));
@@ -945,7 +950,7 @@ ${sign}` };
     else if (a === 'wlock') { W.locked = !W.locked; render(); toast(W.locked ? 'Watching only' : 'You control their phone now', W.locked ? '' : 'warn'); }
     else if (a === 'privacy') setPrivate(!document.body.classList.contains('ht-private'));
     else if (a === 'keys') { const k = $('#keys'); if (k.hidden) { k.innerHTML = keysSheet(); k.hidden = false; } else k.hidden = true; }
-    else if (a === 'signout') { Session.signOut(); ME = null; login(); }
+    else if (a === 'signout') { try { localStorage.removeItem('vh:keephost'); } catch (e) { } Session.signOut(); ME = null; login(); }
   }
 
   function hostClick(e) {
