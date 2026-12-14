@@ -1049,7 +1049,13 @@ ${sign}` };
       u[guestPath(G.byId(ch))] = String(who.first || '').trim().slice(0, 40) || null;
       tellGuest(u, Object.assign({ id }, r0), !!plus, ch);
       Clock.log(u, 'host', `Claude cast ${who.first} ${who.last} as ${G.byId(ch).name}.`);
-      delete cqPick[key]; DB.update(u); return toast(`${who.first} is now ${G.byId(ch).name}`);
+      /* only say it worked once the database has accepted it (Dec 14: a refused save used to look like a success) */
+      t.disabled = true;
+      return Promise.resolve(DB.update(u)).then(ok => {
+        t.disabled = false;
+        if (ok === false) return toast(`Couldn't save ${who.first}'s casting: the database refused it. Nothing changed. (Are the latest database rules published?)`, 'bad');
+        delete cqPick[key]; toast(`${who.first} is now ${G.byId(ch).name}`);
+      });
     }
     if ((t = q('[data-rvarch]'))) {
       const id = t.dataset.rvarch, r0 = DB.get().rsvp[id], on = !r0.archived, u = { ['rsvp/' + id + '/archived']: on ? Date.now() : null };
@@ -1118,7 +1124,7 @@ ${sign}` };
       /* a guest who opted in to casting by Claude sees the change on their reply card too */
       tellGuest(u, Object.assign({ id }, r0), !!plus, ch);
       Clock.log(u, 'host', ch ? `Cast ${who.first} ${who.last} as ${chOf(ch).name}.` : `Uncast ${who.first} ${who.last}.`);
-      DB.update(u); return toast(ch ? `Cast as ${chOf(ch).name}` : 'Casting cleared');
+      return Promise.resolve(DB.update(u)).then(ok => ok === false ? toast(`Couldn't save the casting: the database refused it. Nothing changed. (Are the latest database rules published?)`, 'bad') : toast(ch ? `Cast as ${chOf(ch).name}` : 'Casting cleared'));
     }
     if (t.matches('[data-cqpick]')) { cqPick[t.dataset.cqpick] = t.value; return; }
     if (t.id === 'bph') { const f = t.files && t.files[0]; if (f) Bebbit.shrink(f).then(src => { hb.photo = src; hb.err = ''; }).catch(err => { hb.err = err.message; }).then(() => { $('#p1')._html = null; document.activeElement.blur(); render(); }); return; }
