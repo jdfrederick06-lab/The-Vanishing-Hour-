@@ -66,7 +66,7 @@
   /* the offer is always on (Dec 14, Jacob); Claude starts casting on CONFIG.AUTOCAST_FROM, so until then the
      wording says when casting begins instead of promising "within the hour" */
   const castFrom = Date.parse(CONFIG.AUTOCAST_FROM || '2000-01-01');
-  const early = () => Date.now() < castFrom;
+  const early = () => false;   /* Dec 14, Jacob: always the standard "within the hour" wording; he handles timing with guests */
   const startDay = () => new Date(castFrom).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const autoLive = true;
   const blank = () => ({ first: '', last: '', pronouns: '', photo: '', reply: '', size: '', email: '', with: '', notes: '', plus: '', pfirst: '', plast: '', ppronouns: '', pemail: '', psize: '', auto: '', consent: '', q1: '', q2: '', q3: '', q4: '', q5: '', qplus: '' });
