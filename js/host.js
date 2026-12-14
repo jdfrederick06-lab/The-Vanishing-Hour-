@@ -599,6 +599,59 @@ ${sign}` };
     return `<div class="rv-inv">${chips}${pf.change && !pf.accepted ? `<div class="rv-chg">"${esc(((s.changereq || {})[ch.id] || {}).note || pf.change.note || '')}"</div>` : ''}
       <div class="rv-inv-b">${noEmail ? '<span class="mute">No email on file</span>' : `<button class="btn small ${inv.sent ? '' : 'primary'}" data-rvmail="${key}|${inv.sent ? 'remind' : 'invite'}">${inv.sent ? (st === 'ready' ? 'Email again' : 'Email reminder') : 'Email invite'}</button>`}<button class="btn small ghost" data-rvlink="${esc(youLink(ch))}">Copy link</button></div></div>`;
   }
+  /* ---------- casting by Claude (Dec 13, Jacob) ----------
+     A guest can opt in on the RSVP form (they're told an AI picks the part) and answer five short questions.
+     An hourly Claude check-in opens this terminal and works through this queue: for each guest waiting, it reads
+     their answers and assigns the open character that suits them best. Claude casts each guest once: once cast
+     (rsvp/{id}/auto/cast, auto/pcast for a plus-one), they never come back here. If they turn the part down or ask
+     for another, it's Jacob's call: the row says so, and Claude doesn't try again.
+     The result goes to rsvpback/{id}/{token}, the one place that guest's own reply card can read. */
+  /* the five questions, as the RSVP form asks them (js/invite.js > SURVEY): keep the two in step */
+  const SURVEY_Q = ['Describe yourself at a party, in a sentence.', 'Would you rather catch the culprit, pull off the crime, or watch the drama unfold? Why?', 'How do you feel about keeping secrets and lying (in character)?', 'What kind of character would you love to play?', 'Anything you would rather not do?'];
+  const autoOn = r =>!!(r && !r.archived && r.reply !== 'no' && r.auto && r.auto.consent);
+  const backPath = r => 'rsvpback/' + r.id + '/' + r.token;
+  const backOf = ch => ({ name: ch.name, role: ch.role || '', link: youLink(ch) });
+  /** the writes that tell an opted-in guest's reply card who they (or their plus-one) are now */
+  function tellGuest(u, r, plus, chId) {
+    if (!autoOn(r) || !r.token) return;
+    const ch = chId && chOf(chId), base = backPath(r) + (plus ? '/plus' : '');
+    if (!ch) { if (plus) u[base] = null; else ['name', 'role', 'link'].forEach(k => { u[base + '/' + k] = null; }); return; }
+    if (plus) u[base] = backOf(ch);
+    else Object.entries(backOf(ch)).forEach(([k, v]) => { u[base + '/' + k] = v; });
+  }
+  /* the row's casting-by-Claude status: waiting, cast, or turned down (then it's Jacob's call; Claude won't retry) */
+  function autoChip(s, r) {
+    if (!r.auto || !r.auto.consent || r.reply === 'no') return '';
+    if (!r.auto.cast) return r.cast ? '' : ' <span class="chip warn">waiting for Claude</span>';
+    const ch = r.cast && chOf(r.cast), pf = ch ? profOf(s, ch) : {};
+    if (r.cast !== r.auto.cast.ch) return ' <span class="chip">recast by you</span>';
+    return (pf.declined || (pf.change && !pf.accepted)) ? ' <span class="chip bad">turned down Claude\'s pick: your call</span>' : ' <span class="chip ok">cast by Claude</span>';
+  }
+  const cqPick = {};   /* the choice in each queue dropdown, kept between redraws */
+  function takenMap(s) { const t = {}; rsvps(s).forEach(r => { if (r.archived) return; if (r.cast) t[r.cast] = r.id; if (r.plus && r.plus.cast) t[r.plus.cast] = r.id + ':plus'; }); return t; }
+  function claudeQueue(s) {
+    const all = rsvps(s).filter(autoOn), Q = SURVEY_Q;
+    const waits = [];
+    all.slice().sort((a, b) => (a.auto.at || a.at) - (b.auto.at || b.at)).forEach(r => {
+      if (!r.cast && !r.auto.cast) waits.push([r.id, r, false]);
+      if (r.plus && !r.plus.cast && !r.auto.pcast) waits.push([r.id + ':plus', r, true]);
+    });
+    const done = all.filter(r => r.auto.cast || r.auto.pcast).length;
+    const taken = takenMap(s), open = STORY.characters.filter(c => !taken[c.id]);
+    const groupsOpen = Object.keys(STORY.groups).map(g => [g, open.filter(c => c.group === g).sort((a, b) => nameKey(a.name).localeCompare(nameKey(b.name)))]).filter(([, l]) => l.length);
+    const select = key => `<select class="field cq-sel" data-cqpick="${key}" aria-label="Character for this guest"><option value="">Choose a character…</option>${groupsOpen.map(([g, l]) => `<optgroup label="${esc(STORY.groups[g].name)}">${l.map(c => `<option value="${c.id}" ${cqPick[key] === c.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.role)}${c.key ? ' (key role)' : ''}</option>`).join('')}</optgroup>`).join('')}</select>`;
+    const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+    const card = ([key, r, plus]) => {
+      const who = plus ? r.plus : r, a = r.auto, ans = a.answers || [];
+      return `<div class="cq-item" data-cqitem="${key}"><div class="cq-top"><b>${esc(who.first)} ${esc(who.last)}</b>${who.pronouns ? `<small>${esc(who.pronouns)}</small>` : ''}<span class="chip">${esc(RV.size[who.size] || 'no size given')}</span>${plus ? `<span class="chip">plus-one of ${esc(r.first)} ${esc(r.last)}</span>` : ''}<span class="mute cq-when">waiting since ${esc(ago(a.at || r.at))}</span></div>
+        ${plus ? `<p class="cq-a"><b>What ${esc(r.first)} says about them:</b> ${esc(a.plus || '(nothing written)')}</p><p class="cq-a mute"><b>${esc(r.first)}'s own answers, for context:</b> ${ans.filter(Boolean).map(esc).join(' / ')}</p>`
+          : Q.map((q, i) => `<p class="cq-a"><b>${esc(q)}</b> ${ans[i] ? esc(ans[i]) : '<span class="mute">(no answer)</span>'}</p>`).join('')}
+        ${r.with ? `<p class="cq-a"><b>Storyline with:</b> ${esc(r.with)}</p>` : ''}${r.notes ? `<p class="cq-a"><b>Notes:</b> ${esc(r.notes)}</p>` : ''}${!plus && r.plus ? `<p class="cq-a"><b>Bringing:</b> ${esc(r.plus.first)} ${esc(r.plus.last)} (cast them too)</p>` : ''}
+        <div class="cq-act">${select(key)}<button class="btn primary small" data-cqassign="${key}">Assign</button></div></div>`;
+    };
+    const ref = `<details class="cq-ref"><summary>The ${open.length} open characters (for choosing well)</summary><table class="tbl"><thead><tr><th>Character</th><th>Group</th><th>Role</th><th>What everyone knows</th></tr></thead><tbody>${groupsOpen.map(([g, l]) => l.map(c => `<tr><td><b>${esc(c.name)}</b>${c.key ? ' <span class="chip warn">key role</span>' : ''}</td><td>${esc(STORY.groups[g].name)}</td><td>${esc(c.role)}${c.age ? ', ' + c.age : ''}</td><td class="mute">${esc(c.profile || '')}</td></tr>`).join('')).join('')}</tbody></table></details>`;
+    return panel(`Claude casting queue · ${waits.length} waiting`, `${done} cast by Claude so far`, `<p class="deck-n" id="cq-status" data-waiting="${waits.length}">${waits.length ? 'These guests asked to be cast within the hour. Read their answers, choose the open character that suits each one best, then press Assign. Key roles carry the story: give them to guests who sound confident and keen.' : 'Nobody is waiting. Guests who opt in on the RSVP form appear here.'}</p>${waits.map(card).join('')}${waits.length ? ref : ''}`);
+  }
   function rsvpList(s) {
     const all = rsvps(s), q = rv.q.trim().toLowerCase();
     /* who already has which character (plus-ones included), so nobody is cast twice */
@@ -611,7 +664,7 @@ ${sign}` };
     const pick = (key, cur, who) => `<select class="field rv-cast" data-rvcast="${key}" aria-label="Cast ${esc(who)} as"><option value="">Not cast</option><optgroup label="Co-hosts">${Object.keys(COH).filter(cohostCh).map(r => opt(key, cur, 'host:' + r, 'Co-host: ' + COH[r])).join('')}</optgroup>${Object.keys(STORY.groups).map(g => `<optgroup label="${esc(STORY.groups[g].name)}">${chars.filter(c => c.group === g).map(c => opt(key, cur, c.id, c.name)).join('')}</optgroup>`).join('')}</select>${cur && chOf(cur) ? `<small class="mono rv-code">${esc(chOf(cur).code)}</small>` : ''}`;
     const face = r => r.photo && /^data:image\/(jpeg|png|webp);base64,/.test(r.photo) ? `<img class="rv-ph" src="${esc(r.photo)}" alt="">` : `<span class="rv-ph none">${esc(initials(r.first + ' ' + r.last))}</span>`;
     return panel(`${rv.show === 'archived' ? 'Archived replies' : 'Every reply'} · ${list.length}`, 'never deleted; changes keep the earlier version', `<div class="tbl-wrap"><table class="tbl rv-tbl"><thead><tr><th>Name</th><th>Reply</th><th>Part</th><th>Email</th><th>Notes</th><th>Character</th><th>Replied</th><th></th></tr></thead><tbody>
-      ${list.map(r => `<tr class="${r.archived ? 'gone' : ''}"><td><div class="rv-who">${face(r)}<div><b>${esc(r.first)} ${esc(r.last)}</b>${r.pronouns ? `<small>${esc(r.pronouns)}</small>` : ''}${r.updated ? ` <span class="chip" title="Changed ${(r.history || []).length} time(s)">changed</span>` : ''}${dupe(r) ? ' <span class="chip bad">same name twice?</span>' : ''}</div></div></td>
+      ${list.map(r => `<tr class="${r.archived ? 'gone' : ''}"><td><div class="rv-who">${face(r)}<div><b>${esc(r.first)} ${esc(r.last)}</b>${r.pronouns ? `<small>${esc(r.pronouns)}</small>` : ''}${r.updated ? ` <span class="chip" title="Changed ${(r.history || []).length} time(s)">changed</span>` : ''}${dupe(r) ? ' <span class="chip bad">same name twice?</span>' : ''}${autoChip(s, r)}</div></div></td>
         <td><span class="chip ${r.reply === 'yes' ? 'ok' : r.reply === 'no' ? 'bad' : ''}">${RV.reply[r.reply] || ''}</span></td>
         <td>${RV.size[r.size] || '<span class="mute">—</span>'}${r.world ? `<small class="mute" style="display:block">old form: ${esc(RV.world[r.world] || r.world)}</small>` : ''}</td>
         <td class="mute">${r.email ? esc(r.email) : '—'}</td>
@@ -819,7 +872,7 @@ ${sign}` };
     else if (tab === 'fbi') { patch($('#p1'), fbiLeft(s)); patch($('#p2'), fbiRight(s)); }
     else if (tab === 'nightwire') { patch($('#p1'), nwLeft(s)); patch($('#p2'), nwRight(s)); }
     else if (tab === 'bebbit') { if (!keep('p1')) patch($('#p1'), bebCompose()); patch($('#p3'), bebStats(s)); patch($('#p2'), bebList(s)); }
-    else if (tab === 'rsvps') { if (!keep('p1')) patch($('#p1'), rsvpHead(s)); patch($('#p2'), rsvpList(s)); }
+    else if (tab === 'rsvps') { if (!keep('p1')) patch($('#p1'), rsvpHead(s)); patch($('#p2'), claudeQueue(s) + rsvpList(s)); }
     else if (tab === 'games') { patch($('#p1'), panel('Mini-games', scope() ? 'your groups\' games' : 'open, close, solve or nudge', typeof Games !== 'undefined' ? Games.hostPanel(s, scope()) : '')); patch($('#p2'), scope() ? '' : printedEvidence(s)); }
     else if (tab === 'vote') { if (!keep('p1')) patch($('#p1'), voteLeft(s)); patch($('#p2'), revealRight(s)); }
     else if (tab === 'health') { patch($('#p1'), healthLeft(s, now)); patch($('#p2'), healthRight(s)); }
@@ -978,6 +1031,21 @@ ${sign}` };
       location.href = 'mailto:?bcc=' + encodeURIComponent(people.map(([, w]) => w.email).join(',')) + '&subject=' + encodeURIComponent(`${CONFIG.TITLE}: ${want === 'unaccepted' ? 'your character is waiting' : 'read your file before the night'}`) + '&body=' + encodeURIComponent(body);
       return toast(`Reminder for ${people.length} opened in your email`);
     }
+    /* casting by Claude: assign the chosen character to a guest waiting in the queue (once, ever) */
+    if ((t = q('[data-cqassign]'))) {
+      const key = t.dataset.cqassign, [id, plus] = key.split(':'), s = DB.fresh(), r0 = (s.rsvp || {})[id];
+      const sel = document.querySelector(`[data-cqpick="${key}"]`), ch = cqPick[key] || (sel && sel.value);
+      if (!r0 || !autoOn(r0)) return toast('That reply is no longer waiting', 'warn');
+      if (!ch || !G.byId(ch)) return toast('Choose a character first', 'warn');
+      if (takenMap(s)[ch]) return toast(`${G.byId(ch).name} was just taken. Choose another.`, 'warn');
+      const who = plus ? r0.plus : r0, already = plus ? (r0.plus.cast || r0.auto.pcast) : (r0.cast || r0.auto.cast);
+      if (already) return toast('Already cast. Claude casts each guest only once.', 'warn');
+      const u = { ['rsvp/' + id + (plus ? '/plus' : '') + '/cast']: ch, ['rsvp/' + id + '/auto/' + (plus ? 'pcast' : 'cast')]: { ch, at: Date.now() } };
+      u[guestPath(G.byId(ch))] = String(who.first || '').trim().slice(0, 40) || null;
+      tellGuest(u, Object.assign({ id }, r0), !!plus, ch);
+      Clock.log(u, 'host', `Claude cast ${who.first} ${who.last} as ${G.byId(ch).name}.`);
+      delete cqPick[key]; DB.update(u); return toast(`${who.first} is now ${G.byId(ch).name}`);
+    }
     if ((t = q('[data-rvarch]'))) {
       const id = t.dataset.rvarch, r0 = DB.get().rsvp[id], on = !r0.archived, u = { ['rsvp/' + id + '/archived']: on ? Date.now() : null };
       Clock.log(u, 'host', `RSVP from ${r0.first} ${r0.last} ${on ? 'archived' : 'restored'}.`); DB.update(u); return toast(on ? 'Archived (not deleted)' : 'Restored');
@@ -1042,9 +1110,12 @@ ${sign}` };
       const [id, plus] = t.dataset.rvcast.split(':'), ch = t.value || null, r0 = (DB.get().rsvp || {})[id], who = plus ? r0.plus : r0, u = { ['rsvp/' + id + (plus ? '/plus' : '') + '/cast']: ch };
       /* the invitation greets the guest by name before it reveals the character */
       if (ch) u[guestPath(chOf(ch))] = String(who.first || '').trim().slice(0, 40) || null;
+      /* a guest who opted in to casting by Claude sees the change on their reply card too */
+      tellGuest(u, Object.assign({ id }, r0), !!plus, ch);
       Clock.log(u, 'host', ch ? `Cast ${who.first} ${who.last} as ${chOf(ch).name}.` : `Uncast ${who.first} ${who.last}.`);
       DB.update(u); return toast(ch ? `Cast as ${chOf(ch).name}` : 'Casting cleared');
     }
+    if (t.matches('[data-cqpick]')) { cqPick[t.dataset.cqpick] = t.value; return; }
     if (t.id === 'bph') { const f = t.files && t.files[0]; if (f) Bebbit.shrink(f).then(src => { hb.photo = src; hb.err = ''; }).catch(err => { hb.err = err.message; }).then(() => { $('#p1')._html = null; document.activeElement.blur(); render(); }); return; }
     if (t.matches('[data-todo]')) DB.update({ ['todo/' + t.dataset.todo]: t.checked ? true : null });
     else if (t.matches('[data-len]')) { const v = Math.round(Number(t.value)); if (v >= 1 && v <= 120) { DB.update({ ['setup/len/' + t.dataset.len]: v }); toast('Phase length saved'); } }

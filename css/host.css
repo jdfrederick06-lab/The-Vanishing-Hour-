@@ -570,3 +570,11 @@ body[data-world="host"] .tbl th { background: #10121a; font: 600 10px/1 var(--fo
 /* the top bar keeps its main button on screen on laptops (Nov 26 sweep) */
 @media (min-width: 901px) and (max-width: 1440px) { .ht-bar-in > .ht-stat:nth-child(5), .ht-bar-acts .ht-go kbd { display: none; } }
 @media (min-width: 901px) and (max-width: 1280px) { .ht-bar-in > .ht-stat:nth-child(6) { display: none; } }
+/* casting by Claude: the queue on the RSVPs tab (Dec 13) */
+.cq-item { margin: 12px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); }
+.cq-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cq-top b { font-size: 16px; } .cq-top small { opacity: .7; } .cq-when { margin-left: auto; font-size: 12px; }
+.cq-a { margin: 0 0 6px; font-size: 14px; line-height: 1.5; } .cq-a b { display: block; font-size: 12px; letter-spacing: .02em; opacity: .75; font-weight: 600; }
+.cq-act { display: flex; gap: 8px; align-items: center; margin-top: 10px; } .cq-sel { flex: 1; min-width: 0; }
+.cq-ref { margin-top: 12px; } .cq-ref summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.cq-ref td { vertical-align: top; font-size: 13px; }

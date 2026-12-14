@@ -51,7 +51,20 @@
     ['I already have a code word. Where do I go?', 'Use "Enter the gala" above, or "I have a code word" at the top of the page. Type it in and your phone becomes your character\'s.']
   ];
 
-  const blank = () => ({ first: '', last: '', pronouns: '', photo: '', reply: '', size: '', email: '', with: '', notes: '', plus: '', pfirst: '', plast: '', ppronouns: '', pemail: '', psize: '' });
+  /* Casting by Claude (Dec 13, Jacob): an optional short survey. A guest who opts in (and says they understand
+     that an AI does the casting) gets a character within the hour: Claude reads the answers on an hourly check-in
+     and casts them from the host terminal's queue. If they turn that part down, the host recasts them; Claude
+     never tries twice. Saved as rsvp/{id}/auto = { consent, at, answers: [...], plus }. */
+  const SURVEY = [
+    ['q1', 'Describe yourself at a party, in a sentence.', 'I find the snack table, then whoever is laughing loudest…'],
+    ['q2', 'Would you rather catch the culprit, pull off the crime, or watch the drama unfold? Why?', 'Catch them. I love figuring things out…'],
+    ['q3', 'How do you feel about keeping secrets and lying (in character)?', 'I can keep a straight face, but…'],
+    ['q4', 'What kind of character would you love to play?', 'A glamorous celebrity, a grumpy detective, someone with a dark past…'],
+    ['q5', 'Anything you would rather not do?', 'Speak in front of everyone, die early, be the villain…']
+  ];
+  /* the offer only shows once the hourly check-in is running (CONFIG.AUTOCAST_FROM), or on a ?castsoon test link */
+  const autoLive = /[?&]castsoon\b/.test(location.search) || Date.now() >= Date.parse(CONFIG.AUTOCAST_FROM || '2999-01-01');
+  const blank = () => ({ first: '', last: '', pronouns: '', photo: '', reply: '', size: '', email: '', with: '', notes: '', plus: '', pfirst: '', plast: '', ppronouns: '', pemail: '', psize: '', auto: '', consent: '', q1: '', q2: '', q3: '', q4: '', q5: '', qplus: '' });
   const st = { step: 'form', err: '', f: blank() };
   /* a photo is shrunk on the phone before it's saved (max 480 px, JPEG), so a reply stays small */
   function readPhoto(file, cb) {
@@ -220,10 +233,17 @@
 
   const opt = (name, val, label, sub, on) => `<label class="opt${on ? ' on' : ''}"><input type="radio" name="${name}" value="${val}" ${on ? 'checked' : ''}><span class="dot" aria-hidden="true"></span><span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
   const label = (list, v) => (list.find(x => x[0] === v) || [, ''])[1];
+  /* what Claude's casting looks like on the reply card: the character once chosen, or "within the hour" */
+  function autoNote(r) {
+    const b = st.back;
+    const one = (c, who) => c ? `<div class="auto-char"><small>${esc(who)}</small><b>${esc(c.name)}</b><span>${esc(c.role || '')}</span><a class="btn auto-go" href="${esc(c.link)}">Meet ${who === 'Your character' ? 'your' : 'their'} character →</a></div>` : '';
+    if (b && b.name) return `<div class="auto-res"><p class="auto-lead">Claude has chosen your part.</p>${one(b, 'Your character')}${r.plus ? one(b.plus, 'Your plus-one') : ''}<p class="auto-fine">Not what you hoped for? Open your character and ask for a different part. Your host will recast you personally.</p></div>`;
+    return `<div class="auto-res wait"><p class="auto-lead">Claude is choosing your character.</p><p>Check back here within the hour: your character will appear on this card${r.email ? ', and your host may email you too' : ''}.</p><button type="button" class="linkbtn" data-iv="recheck">Check now</button></div>`;
+  }
   function card() {
-    const f = st.f, coming = f.reply === 'yes' || f.reply === 'maybe';
+    const f = st.f, coming = f.reply === 'yes' || f.reply === 'maybe', autoLocked = !!(st.back && st.back.name);
     if (st.step === 'done') {
-      const r = st.saved, rep = label(REPLIES, r.reply);
+      const r = st.saved, rep = label(REPLIES, r.reply), auto = r.reply !== 'no' && r.auto && r.auto.consent;
       return `<div class="card">${waxSeal()}<div class="done">
         <svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
         <h3>${r.reply === 'no' ? 'We\'ll miss you' : 'Your reply is in'}</h3>
@@ -231,7 +251,7 @@
         <p class="who">${esc(r.first)} ${esc(r.last)}${r.pronouns ? `<small>${esc(r.pronouns)}</small>` : ''}</p>
         <p class="rep">${esc(rep)}</p>
         ${r.reply === 'no' ? '<p>Thank you for letting us know. If your plans change, you can change your reply here.</p>'
-          : `<p>A week or two before the night you'll receive your character: who you are, what you're hiding, and the code word that lets you in. ${r.email ? 'It goes to <b>' + esc(r.email) + '</b>.' : 'Your host will hand it to you.'}</p>
+          : `${auto ? autoNote(r) : `<p>A week or two before the night you'll receive your character: who you are, what you're hiding, and the code word that lets you in. ${r.email ? 'It goes to <b>' + esc(r.email) + '</b>.' : 'Your host will hand it to you.'}</p>`}
             <ul class="sum"><li><span>Part</span>${esc(label(SIZES, r.size) || 'To be decided')}</li>${r.plus ? `<li><span>Plus-one</span>${esc(r.plus.first)} ${esc(r.plus.last)}</li>` : ''}</ul>`}
         <p class="refno">Reply no. ${esc(ref(r.id))}</p>
         <button type="button" class="linkbtn" data-iv="edit">Change my reply</button></div></div>`;
@@ -256,7 +276,18 @@
           <label class="lab">Their email <i>(their character is sent here)</i><input class="fld" type="email" name="pemail" placeholder="them@example.com" value="${esc(f.pemail)}"></label>
           <fieldset class="set"><legend>How big a part for them?</legend>${SIZES.map(([v, l]) => opt('psize', v, l, '', f.psize === v)).join('')}</fieldset></div>` : ''}
         <label class="lab">Anyone you'd love a storyline with? <i>(optional)</i><input class="fld" name="with" placeholder="A friend, a roommate…" value="${esc(f.with)}" maxlength="140"></label>
-        <label class="lab">Allergies, access needs, anything we should know? <i>(optional)</i><textarea class="fld" name="notes" rows="2" maxlength="400" placeholder="Stairs, food, anything your character shouldn't do…">${esc(f.notes)}</textarea></label>` : ''}
+        <label class="lab">Allergies, access needs, anything we should know? <i>(optional)</i><textarea class="fld" name="notes" rows="2" maxlength="400" placeholder="Stairs, food, anything your character shouldn't do…">${esc(f.notes)}</textarea></label>
+        ${!autoLive && f.auto !== 'yes' ? '' : autoLocked ? `<div class="auto-done"><b>Cast by Claude</b><span>Your character has been chosen. To change it, use the invitation page for your character, or ask your host.</span></div>` : `
+        <fieldset class="set auto-set"><legend>Want your character within the hour? <i>(optional)</i></legend>
+          <span class="hint">Usually your host casts everyone by hand, a week or two before the night. If you'd rather know now, answer five quick questions and you'll be cast within about an hour.</span>
+          <div class="row2">${opt('auto', 'yes', 'Yes, cast me soon', '', f.auto === 'yes')}${opt('auto', 'no', 'No thanks, my host will', '', f.auto !== 'yes')}</div></fieldset>
+        ${f.auto === 'yes' ? `<div class="auto-box">
+          <p class="auto-ai"><b>How this works.</b> Fast casting is done by <b>Claude, an AI made by Anthropic</b>. Your reply and your answers below are shared with Claude, which picks the character that suits you best. Your host can still change it. If you'd like a different part once you see it, your host will recast you personally.</p>
+          <label class="auto-ok"><input type="checkbox" name="consent" ${f.consent ? 'checked' : ''}><span>I understand that Claude, an AI, will choose my character from my answers.</span></label>
+          <p class="hint">A sentence for each is perfect.</p>
+          ${SURVEY.map(([k, q, ph]) => `<label class="lab">${esc(q)}<textarea class="fld" name="${k}" rows="2" maxlength="300" placeholder="${esc(ph)}">${esc(f[k])}</textarea></label>`).join('')}
+          ${bringing ? `<label class="lab">And your plus-one, in a sentence or two? <i>(they'll be cast too)</i><textarea class="fld" name="qplus" rows="2" maxlength="300" placeholder="My roommate: loud, funny, would love to be a suspect…">${esc(f.qplus)}</textarea></label>` : ''}
+        </div>` : ''}`}` : ''}
       <div class="err" role="alert">${esc(st.err)}</div>
       <button class="btn send" type="submit">${st.saved ? 'Update my reply' : 'Send my reply'}</button>
       <p class="fine">Only the hosts see your reply.</p>
@@ -292,6 +323,15 @@
     <div class="vig" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>`;
   document.title = CONFIG.TITLE + ' · You\'re invited';
   drawCard();
+  /* casting by Claude: the host terminal leaves the result at rsvpback/{id}/{token}, which only this reply's
+     own browser can find (the token is the key). Check on load, then once a minute while still waiting. */
+  function checkBack() {
+    const sv = st.saved; if (!sv || !sv.id || !sv.token || typeof DB.peek !== 'function') return Promise.resolve();
+    return DB.peek('rsvpback/' + sv.id + '/' + sv.token).then(v => { st.back = v && v.name ? v : null; });
+  }
+  const waiting = () => st.step === 'done' && st.saved && st.saved.auto && st.saved.auto.consent && st.saved.reply !== 'no' && !st.back;
+  if (st.saved && st.saved.auto) checkBack().then(drawCard);
+  setInterval(() => { if (waiting() && document.visibilityState === 'visible') checkBack().then(() => { if (st.back) drawCard(); }); }, 60000);
 
   /* ---------- the opener: the clock sweeps, then the room fades up ---------- */
   if (opening) {
@@ -357,8 +397,9 @@
 
   /* ---------- the reply card ---------- */
   /* keep typed answers without redrawing (so the keyboard stays put) */
-  document.addEventListener('input', e => { const n = e.target.name; if (n && n in st.f && e.target.type !== 'radio') st.f[n] = e.target.value; });
+  document.addEventListener('input', e => { const n = e.target.name; if (n && n in st.f && e.target.type !== 'radio' && e.target.type !== 'checkbox') st.f[n] = e.target.value; });
   document.addEventListener('change', e => {
+    if (e.target.name === 'consent') { st.f.consent = e.target.checked ? '1' : ''; st.err = ''; return; }
     if (e.target.name === 'photofile') {
       readPhoto(e.target.files && e.target.files[0], url => { if (url) { st.f.photo = url; st.err = ''; } else st.err = 'That photo couldn\'t be read. Try a JPEG or PNG.'; drawCard(); });
       return;
@@ -366,16 +407,18 @@
     const n = e.target.name; if (!n || !(n in st.f) || e.target.type !== 'radio') return;
     const was = st.f[n]; st.f[n] = e.target.value; st.err = '';
     /* the extra questions appear once you say you're coming (and the plus-one's once you say you're bringing one) */
-    if ((n === 'reply' && ((was === 'yes' || was === 'maybe') !== (st.f.reply === 'yes' || st.f.reply === 'maybe'))) || (n === 'plus' && was !== st.f.plus)) drawCard();
+    if ((n === 'reply' && ((was === 'yes' || was === 'maybe') !== (st.f.reply === 'yes' || st.f.reply === 'maybe'))) || (n === 'plus' && was !== st.f.plus) || (n === 'auto' && was !== st.f.auto)) drawCard();
     else $$('input[name="' + n + '"]').forEach(x => x.closest('.opt').classList.toggle('on', x.checked));
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-iv]'); if (!b) return;
     if (b.dataset.iv === 'nophoto') { st.f.photo = ''; drawCard(); }
+    if (b.dataset.iv === 'recheck') { b.textContent = 'Checking…'; checkBack().then(() => drawCard()); }
     if (b.dataset.iv === 'edit') {
-      const r = st.saved, p = r.plus || {};
+      const r = st.saved, p = r.plus || {}, a = r.auto || {}, ans = a.answers || [];
       st.f = Object.assign(blank(), { first: r.first, last: r.last, pronouns: r.pronouns || '', photo: r.photo || '', reply: r.reply, size: SIZES.some(x => x[0] === r.size) ? r.size : '', email: r.email || '', with: r.with || '', notes: r.notes || '',
-        plus: r.plus ? 'yes' : (r.reply === 'no' ? '' : 'no'), pfirst: p.first || '', plast: p.last || '', ppronouns: p.pronouns || '', pemail: p.email || '', psize: p.size || '' });
+        plus: r.plus ? 'yes' : (r.reply === 'no' ? '' : 'no'), pfirst: p.first || '', plast: p.last || '', ppronouns: p.pronouns || '', pemail: p.email || '', psize: p.size || '',
+        auto: a.consent ? 'yes' : '', consent: a.consent ? '1' : '', qplus: a.plus || '' }, Object.fromEntries(SURVEY.map(([k], i) => [k, ans[i] || ''])));
       st.step = 'form'; drawCard();
     }
   });
@@ -394,27 +437,40 @@
     if (plus && (!f.pfirst || !f.plast)) return fail('Please write your plus-one\'s first and last name.');
     if (plus && !f.psize) return fail('How big a part would your plus-one like?');
     if (plus && f.pemail && !okMail(f.pemail)) return fail('Your plus-one\'s email doesn\'t look right.');
+    /* casting by Claude: only if they opted in, said they understand, and answered enough to go on */
+    const locked = !!(st.back && st.back.name), wantsAuto = coming && !locked && f.auto === 'yes';
+    const answers = SURVEY.map(([k]) => (f[k] || '').trim());
+    if (wantsAuto && !f.consent) return fail('To be cast within the hour, tick the box to say you understand Claude, an AI, will choose your character. Or choose "No thanks".');
+    if (wantsAuto && answers.filter(Boolean).length < 3) return fail('Please answer at least three of the questions (a sentence each is perfect), so Claude can choose well.');
     const rec = { first: f.first, last: f.last, pronouns: f.pronouns || null, photo: f.photo || null, reply: f.reply, size: coming ? f.size : null, email: f.email || null, with: coming ? f.with.trim() || null : null, notes: coming ? f.notes.trim() || null : null,
       plus: plus ? { first: f.pfirst, last: f.plast, pronouns: f.ppronouns || null, email: f.pemail || null, size: f.psize } : null };
+    const autoRec = wantsAuto ? { consent: true, at: (st.saved && st.saved.auto && st.saved.auto.at) || Date.now(), answers, plus: plus ? (f.qplus || '').trim() || null : null } : null;
     const s = DB.fresh(), u = {};
     let id;
     const before = st.saved && ((s.rsvp && s.rsvp[st.saved.id]) || (st.saved.token ? st.saved : null));
     if (before) {
-      /* changing a reply keeps the earlier version */
+      /* changing a reply keeps the earlier version. Only the guest's own fields are written, one by one, so
+         whatever the host has added (their character, the email tracker, archived) is never wiped (Dec 13 fix) */
       id = st.saved.id;
-      const old = before, keep = Object.assign({}, old); delete keep.history; delete keep.token; delete keep.id;
-      Object.assign(rec, { at: old.at, token: old.token, updated: Date.now(), history: (old.history || []).concat([keep]) });
+      const old = before, keep = Object.assign({}, old); delete keep.history; delete keep.token; delete keep.id; delete keep.cast; delete keep.invite;
+      Object.assign(rec, { updated: Date.now(), history: (old.history || []).concat([keep]) });
+      ['first', 'last', 'pronouns', 'photo', 'reply', 'size', 'email', 'with', 'notes', 'updated', 'history'].forEach(k => { u['rsvp/' + id + '/' + k] = rec[k]; });
+      if (rec.plus) Object.entries(rec.plus).forEach(([k, v]) => { u['rsvp/' + id + '/plus/' + k] = v; });
+      else u['rsvp/' + id + '/plus'] = null;
+      if (!locked) u['rsvp/' + id + '/auto'] = autoRec;
+      Object.assign(rec, { at: old.at, token: old.token, auto: locked ? old.auto : autoRec });
     } else {
       id = uid('v');
-      Object.assign(rec, { at: Date.now(), token: Math.random().toString(36).slice(2) + Date.now().toString(36) });
+      Object.assign(rec, { at: Date.now(), token: Math.random().toString(36).slice(2) + Date.now().toString(36), auto: autoRec });
+      u['rsvp/' + id] = rec;
     }
-    u['rsvp/' + id] = rec;
     const btn = $('#rvf [type=submit]'); if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Sending…'; }
     Promise.resolve(DB.update(u)).then(ok => {
       if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
       if (ok === false) return fail('Something went wrong saving your reply. Please check your connection and try again.');
       store.set(KEY, JSON.stringify({ id, token: rec.token, rec }));
       st.saved = Object.assign({ id }, rec); st.step = 'done'; st.err = ''; drawCard();
+      if (rec.auto) checkBack().then(drawCard);
       const sec = $('#reply'); if (sec) sec.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
     });
   });

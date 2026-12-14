@@ -402,3 +402,22 @@ p, li, dd, blockquote { text-wrap: pretty; }
 @media (max-width: 520px) { .clock { width: 42px; height: 42px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); } .clock svg { width: 34px; height: 34px; } .clock .t { display: none; } }
 /* short laptop screens: the whole framed invitation fits above the fold (Nov 26 sweep) */
 @media (min-width: 700px) and (max-height: 820px) { .hero { padding-top: 96px; padding-bottom: 36px; } .canvas { padding-bottom: 26px; } .title { font-size: clamp(44px, 7.6vh, 62px); } }
+/* casting by Claude (Dec 13): the optional survey and the result on the reply card */
+.auto-box { margin: -6px 0 22px; padding: 16px 16px 4px; border-radius: 3px; background: rgba(255, 255, 255, .35); border: 1px dashed rgba(156, 116, 40, .45); }
+.auto-ai { margin: 0 0 12px; font-family: var(--serif); font-size: 15px; line-height: 1.5; color: #4a3d2a; }
+.auto-ok { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; font-family: var(--serif); font-size: 15px; line-height: 1.4; color: #2a2117; cursor: pointer; }
+.auto-ok input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: #7a1027; }
+.auto-box > .hint { display: block; margin: 0 0 10px; font-family: var(--serif); font-style: italic; font-size: 15px; color: #8a7a5e; }
+.auto-box .lab { font-family: var(--serif); font-size: 15px; letter-spacing: 0; text-transform: none; color: #3a2f20; line-height: 1.4; }
+.auto-box .lab .fld { margin-top: 6px; font-size: 16px; }
+.auto-done { margin: 0 0 18px; padding: 12px 14px; border-left: 3px solid #9c7428; background: rgba(255, 255, 255, .35); font-family: var(--serif); font-size: 15px; }
+.auto-done b { display: block; font-family: var(--sans); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: #7a6a4e; }
+.auto-res { margin: 6px 0 16px; }
+.auto-lead { margin: 0 0 10px; font-family: var(--serif); font-style: italic; font-size: 18px; color: #2a2117; }
+.auto-res.wait p { margin: 0 0 8px; }
+.auto-char { margin: 10px 0; padding: 14px 16px; border-radius: 4px; background: rgba(255, 255, 255, .45); box-shadow: 0 0 0 1px rgba(156, 116, 40, .35) inset; }
+.auto-char small { display: block; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: #8a7a5e; }
+.auto-char b { display: block; margin: 4px 0 0; font-family: var(--display); font-style: italic; font-weight: 500; font-size: 28px; color: #1e170f; }
+.auto-char span { display: block; margin: 0 0 12px; font-family: var(--serif); font-size: 16px; color: #5a4b33; }
+.auto-go { color: #fbf3df; background: linear-gradient(180deg, #a3213c, #7a1027); font-size: 17px; min-height: 44px; padding: 10px 22px; }
+.auto-fine { margin: 4px 0 0; font-family: var(--serif); font-style: italic; font-size: 14px; color: #8a7a5e; }

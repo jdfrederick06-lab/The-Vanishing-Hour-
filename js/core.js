@@ -181,7 +181,7 @@ const Route = (() => {
       uniq(bs.concat(['pub'])).forEach(b => put(b, p, null));
     }
     function one(p, v) {
-      if (p === 'rsvp' || p.startsWith('rsvp/')) { out[p] = v === undefined ? null : v; return; }
+      if (p === 'rsvp' || p.startsWith('rsvp/') || p.startsWith('rsvpback/')) { out[p] = v === undefined ? null : v; return; }
       if (broad(p)) { wipe(p); if (v && typeof v === 'object') Object.keys(v).forEach(k => one(p + '/' + k, v[k])); return; }
       const r = ruleFor(p);
       if (r.bucket) { put(r.bucket, p, v); return; }
@@ -250,6 +250,7 @@ const DB = (() => {
   }
   return {
     get: () => view,
+    peek: path => { load(); return Promise.resolve(getPath(tree, path) ?? null); },
     fresh: load,
     on(f) { subs.push(f); f(view); },
     update,
@@ -349,6 +350,8 @@ function FireDB() {
 
   return {
     get: () => cache,
+    /** read one value straight from the database (for pages without a sign-in, e.g. the reply card reading its own casting) */
+    peek: path => user.then(() => db.ref(path).once("value")).then(s => s.val(), () => null),
     fresh: () => cache,
     on(f) { subs.push(f); f(cache); },
     /** returns a promise of true (saved) or false (refused); callers that don't care can ignore it */
