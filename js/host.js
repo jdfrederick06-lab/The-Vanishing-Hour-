@@ -4,9 +4,11 @@
    signed in, messages and the activity log. The main host sees all of
    it; a co-host sees only their own groups.
 
-   Layout: a left rail (sections, keys 1–8), a status bar that is always
-   on screen (clock, phase, time left, pause), and the section itself.
-   Press ? for every keyboard shortcut.
+   Layout (Dec 19 redesign): a left rail with five areas (Run the night, Players,
+   Worlds, Finale, System) and every section under its area, keys 1–9; on a phone
+   a bottom bar of areas and a row of chips. A top bar that is always on screen
+   (clock, phase, time left, pause, and the tools: Command, Message, Buzz, Undo).
+   Ctrl+K opens the command bar. Press ? for every keyboard shortcut.
    ===================================================================== */
 (function () {
   let ME = Session.host();
@@ -76,6 +78,30 @@
     .filter(t => (ME.role === 'main' || !['setup', 'rsvps', 'bebbit', 'vote'].includes(t[0])) && (t[0] !== 'fbi' || !scope() || scope().includes('fbi')) && (t[0] !== 'nightwire' || !scope() || scope().includes('crew')));
   const panel = (title, aside, body, cls) => `<section class="card ${cls || ''}"><div class="card-h"><span>${title}</span>${aside ? `<span class="card-a">${aside}</span>` : ''}</div>${body}</section>`;
 
+
+  /* ---------- the layout (Dec 19 redesign) ----------
+     Twelve sections live in five areas, by the job they're for. On a computer the rail shows every section under
+     its area (one click to anything, keys 1–9). On a phone the bottom bar shows the five areas and a row of chips
+     under the top bar switches between that area's sections. A co-host only sees the areas their job needs. */
+  const AREAS = [['run', 'Run the night', ['tonight', 'watch', 'messages']], ['players', 'Players', ['people', 'rsvps']], ['worlds', 'Worlds', ['fbi', 'bebbit', 'nightwire', 'games']], ['finale', 'Finale', ['vote']], ['system', 'System', ['health', 'setup']]];
+  const AICON = { run: ICON.tonight, players: ICON.people, worlds: I('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/>'), finale: ICON.vote, system: ICON.setup };
+  const SHORT = { run: 'Night', players: 'Players', worlds: 'Worlds', finale: 'Finale', system: 'System' };
+  const lastTab = {};
+  const areas = () => { const ok = new Map(tabList()); return AREAS.map(([id, label, ts]) => [id, label, ts.filter(t => ok.has(t)).map(t => [t, ok.get(t)])]).filter(a => a[2].length); };
+  const areaOf = t => (areas().find(a => a[2].some(x => x[0] === t)) || [])[0];
+  const flat = () => areas().flatMap(a => a[2].map(x => x[0]));
+  /* the chips under the top bar (phones): this area's sections */
+  function subnav() {
+    const a = areas().find(x => x[0] === areaOf(tab)); if (!a || a[2].length < 2) return '';
+    return a[2].map(([t, l]) => `<button data-tab="${t}" aria-current="${tab === t}">${l}</button>`).join('');
+  }
+  /* the tools at the right of the top bar: on screen whatever section you're in */
+  const TICON = { cmd: I('<path d="M5 7l5 5-5 5M12.5 18H19"/>'), pulse: I('<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'), qmsg: ICON.messages, undo: I('<path d="M9 6L4 11l5 5"/><path d="M4 11h10.5a5.5 5.5 0 010 11H11"/>') };
+  function tools() {
+    const u = UNDO[UNDO.length - 1], b = (a, label, title, cls) => `<button class="btn ghost ht-ico ${cls || ''}" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}">${TICON[a]}<span>${label}</span></button>`;
+    return `<div class="ht-tools">${b('cmd', 'Command', 'Command bar: type what you want (Ctrl+K)', 't-cmd')}${b('qmsg', 'Message', 'Message phones (M)', 't-msg')}${ME.role === 'main' ? b('pulse', 'Buzz', 'Buzz every phone in the room', 't-pulse') : ''}${u ? b('undo', 'Undo', 'Undo: ' + u.label + ' (Ctrl+Z)', 't-undo') : ''}</div>`;
+  }
+
   /* ---------- toasts: a short note after every action ---------- */
   function toast(text, kind) {
     const el = $('#toast'); if (!el) return;
@@ -83,7 +109,7 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => { el.className = 'ht-toast ' + (kind || ''); }, 2400);
   }
 
-  /* ---------- the left rail ---------- */
+  /* ---------- the left rail: five areas, every section under its area ---------- */
   function rail(s, r, now) {
     const nNeeds = needItems(s, r, now).filter(x => !x.calm).length;
     const on = cast().filter(c => G.online(s, c.id, now)).length;
@@ -95,9 +121,14 @@
       messages: (() => { const n = Object.values(s.asks || {}).filter(x => x && !x.done && G.touches([x.from], scope())).length; return n ? `<em class="warn">${n}</em>` : ''; })(),
       health: (() => { const n = healthIssues(s, now); return n ? `<em class="warn">${n}</em>` : ''; })()
     };
+    const cur = areaOf(tab), order = flat();
+    const warnIn = ts => ts.reduce((n, [t]) => { const m = /class="warn">(\d+)</.exec(badge[t] || ''); return n + (m ? Number(m[1]) : 0); }, 0);
     return `<div class="ht-brand">${mark}<div><b>Host terminal</b><small>${esc(ME.label)}</small></div></div>
-      <nav class="ht-nav" aria-label="Sections">${tabList().map((t, k) => `<button data-tab="${t[0]}" aria-current="${tab === t[0]}">${ICON[t[0]]}<span>${t[1]}</span>${badge[t[0]] || ''}<kbd>${k + 1}</kbd></button>`).join('')}</nav>
+      <nav class="ht-nav" aria-label="Sections">${areas().map(([aid, al, ts]) => { const w = warnIn(ts); return `<div class="ht-area${cur === aid ? ' on' : ''}">
+        <button class="ht-area-b" data-area="${aid}" aria-current="${cur === aid}">${AICON[aid]}<span><i class="ht-al">${al}</i><i class="ht-as">${SHORT[aid]}</i></span>${w ? `<em class="warn">${w}</em>` : ''}</button>
+        <div class="ht-sub">${ts.map(([t, l]) => { const k = order.indexOf(t); return `<button data-tab="${t}" aria-current="${tab === t}">${ICON[t]}<span>${l}</span>${badge[t] || ''}${k < 9 ? `<kbd>${k + 1}</kbd>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}</nav>
       <div class="ht-rail-foot"><p class="ht-copy">${esc(COPYRIGHT)}</p>
+        <button class="ht-keyhint" data-act="cmd"><kbd>Ctrl K</kbd> Command bar</button>
         <button class="ht-keyhint" data-act="privacy"><kbd>P</kbd> Hide screen</button>
         <button class="ht-keyhint" data-act="keys"><kbd>?</kbd> Keyboard shortcuts</button>
         <div class="ht-me"><span class="ht-av">${esc(initials(ME.label))}</span><div><b>${esc(ME.label)}</b><small>${scope() ? 'Sees: ' + scope().map(g => esc(STORY.groups[g].name)).join(', ') : 'Sees everything'}</small></div></div>
@@ -121,7 +152,7 @@
       <div class="ht-stat"><small>Into the night</small><b class="mono">${live ? hmm(r.nightMin) : '0:00'}</b></div>
       <div class="ht-stat"><small>Connected</small><b class="mono">${on}<span class="dim">/${players.length}</span></b></div>
       ${Clock.speed(s) > 1 ? `<span class="pill paused" title="Test speed is on. Turn it off in Setup.">Test ×${Clock.speed(s)}</span>` : ''}
-      <div class="ht-bar-acts"><button class="btn ghost ht-hide" data-act="privacy" title="Hide the screen (P)" aria-label="Hide the screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.6C4.4 7.9 2.8 10 2 12c1 2.5 5 7 10 7 1.8 0 3.5-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>${btn}</div></div>`;
+      <div class="ht-bar-acts"><button class="btn ghost ht-hide" data-act="privacy" title="Hide the screen (P)" aria-label="Hide the screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.6C4.4 7.9 2.8 10 2 12c1 2.5 5 7 10 7 1.8 0 3.5-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>${tools()}${btn}</div></div>`;
   }
 
   /* ---------- Tonight ---------- */
@@ -348,7 +379,7 @@
   }
   function drawer(s, now) {
     const d = $('#wd'); if (!d) return;
-    const show = !!(W.id && G.byId(W.id) && (tab === 'watch' || tab === 'people'));
+    const show = !!(W.id && G.byId(W.id));   /* Dec 19: from any section (the command bar opens it too) */
     d.hidden = !show; document.body.classList.toggle('wd-open', show);
     if (!show) return;
     const f = $('#wdf'), c = G.byId(W.id), src = `app.html?watch=${encodeURIComponent(c.code)}`;
@@ -424,6 +455,7 @@
             <div class="mute" style="font-size:12px">${Bebbit.ups(s, p.id)} up · ${Bebbit.downs(s, p.id)} down · ${Bebbit.comments(s, p.id).length} comments${(p.tags || []).length ? ' · with ' + p.tags.map(t => esc(G.byId(t).name)).join(', ') : ''}</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px">${Bebbit.buried(s, p) ? `<button class="btn small" data-bkeep="${p.id}">Show again</button>` : ''}
+          ${!p.deleted && ME.role === 'main' ? (() => { const pin = (s.wall || {}).pin, on = pin && pin.id === p.id && Date.now() - pin.at < 60000; return `<button class="btn small${on ? ' primary' : ''}" data-bpin="${p.id}" title="Feature this post on the Bebbit wall for a minute">${on ? 'On the wall' : 'Show on wall'}</button>`; })() : ''}
           <button class="btn small ${p.deleted ? '' : 'ghost'}" data-bdel="${p.id}">${p.deleted ? 'Restore' : 'Remove'}</button></div></div>`;
       }).join('') || '<div class="empty">No posts yet.</div>');
   }
@@ -821,13 +853,13 @@ ${sign}` };
   /* ---------- keyboard shortcuts sheet ---------- */  function keysSheet() {
     const k = (keys, what) => `<div><span>${keys.map(x => `<kbd>${x}</kbd>`).join(' ')}</span><span>${what}</span></div>`;
     return `<div class="ht-keys-card" role="dialog" aria-label="Keyboard shortcuts"><div class="card-h"><span>Keyboard shortcuts</span><button class="btn small ghost" data-act="keys">Close <kbd>Esc</kbd></button></div>
-      <div class="ht-keys-grid">${k(['Space'], 'Pause / resume (or start the night)')}${k(['+'], 'Add 5 minutes to this phase')}${k(['−'], 'Take away 1 minute')}${k(['N'], 'Next phase')}${k(['B'], 'Back one phase')}${k(['M'], 'Type a quick message')}${k(['/'], 'Search the cast')}${k(['1', '…', '7'], 'Switch section')}${k(['Ctrl', 'Enter'], 'Send a message')}${k(['P'], 'Hide the screen (privacy blur)')}${k(['Esc'], 'Leave a text box')}${k(['?'], 'Show this sheet')}</div>
+      <div class="ht-keys-grid">${k(['Space'], 'Pause / resume (or start the night)')}${k(['+'], 'Add 5 minutes to this phase')}${k(['−'], 'Take away 1 minute')}${k(['N'], 'Next phase')}${k(['B'], 'Back one phase')}${k(['M'], 'Type a quick message')}${k(['/'], 'Search the cast')}${k(['Ctrl', 'K'], 'Command bar: type what you want')}${k(['Ctrl', 'Z'], 'Undo your last change')}${k(['1', '…', '9'], 'Switch section')}${k(['Ctrl', 'Enter'], 'Send a message')}${k(['P'], 'Hide the screen (privacy blur)')}${k(['Esc'], 'Leave a text box')}${k(['?'], 'Show this sheet')}</div>
       <p class="mute" style="font-size:12px;margin-top:12px">Shortcuts never fire while you're typing in a box. Next and Back always ask first.</p></div>`;
   }
 
   /* ---------- page ---------- */
   function shell() {
-    root.innerHTML = `<div class="ht" id="ht"><aside class="ht-rail" id="rail"></aside><div class="ht-body"><header class="ht-bar" id="top"></header><main class="h-wrap" id="wrap"></main></div></div><div class="ht-toast" id="toast" role="status" aria-live="polite"></div><div class="ht-keys" id="keys" hidden></div>
+    root.innerHTML = `<div class="ht" id="ht"><aside class="ht-rail" id="rail"></aside><div class="ht-body"><header class="ht-bar" id="top"></header><nav class="ht-subnav" id="subnav" aria-label="This area"></nav><main class="h-wrap" id="wrap"></main></div></div><div class="ht-toast" id="toast" role="status" aria-live="polite"></div><button class="ht-fab" data-act="cmd" aria-label="Command bar: type what you want">${TICON.cmd}</button><div class="ht-keys" id="keys" hidden></div>
       <aside class="wd" id="wd" hidden aria-label="Watching a player"><div id="wdh"></div><div class="wd-cols"><div class="wd-phone"><div class="wd-frame"><iframe id="wdf" title="Live view of their phone"></iframe><div class="wd-shield"></div></div><button class="btn small wd-lock" data-act="wlock"></button><small class="wd-note">Locked: you're only watching. Take control to tap around their phone as them (anything you do really happens).</small></div><div class="wd-side" id="wds"></div></div></aside>
       <div class="ht-privacy" id="privacy" hidden><button data-act="privacy" aria-label="Show the screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.6C4.4 7.9 2.8 10 2 12c1 2.5 5 7 10 7 1.8 0 3.5-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><b>Screen hidden</b><small>Press <kbd>P</kbd> or click to show it again</small></button></div>`;
     setPrivate(sessionStorage.getItem('vh:private') === '1');
@@ -857,6 +889,7 @@ ${sign}` };
     lastPhase = r.i;
     { const nv = $('.ht-nav'), sl = nv ? nv.scrollLeft : 0; if (patch($('#rail'), rail(s, r, now)) && sl) { const n2 = $('.ht-nav'); if (n2) n2.scrollLeft = sl; } }
     patch($('#top'), top(s, r, now));
+    patch($('#subnav'), subnav());
     const w = $('#wrap');
     if (w.dataset.view !== tab) {
       w.dataset.view = tab;
@@ -874,7 +907,7 @@ ${sign}` };
     if (tab === 'tonight') { patch($('#t0'), track(s, r)); patch($('#t1'), deck(s, r) + cuesCard(s, r) + evidence(s)); patch($('#t2'), needs(s, r, now)); patch($('#t4'), groupCards(s, now) + systems(s, now) + activity(s)); }
     else if (tab === 'people') { if (!keep('p0')) patch($('#p0'), peopleHead(s, now)); patch($('#p1'), people(s, now)); }
     else if (tab === 'watch') { patch($('#p1'), watchGrid(s, now)); patch($('#p2'), streamPanel(s)); }
-    else if (tab === 'messages') { if (!keep('p1')) patch($('#p1'), composer()); patch($('#p2'), hostNotes(s) + sent(s)); }
+    else if (tab === 'messages') { if (!keep('p1')) patch($('#p1'), composer() + schedForm()); patch($('#p2'), schedList(s) + hostNotes(s) + sent(s)); }
     else if (tab === 'fbi') { patch($('#p1'), fbiLeft(s)); patch($('#p2'), fbiRight(s)); }
     else if (tab === 'nightwire') { patch($('#p1'), nwLeft(s)); patch($('#p2'), nwRight(s)); }
     else if (tab === 'bebbit') { if (!keep('p1')) patch($('#p1'), bebCompose()); patch($('#p3'), bebStats(s)); patch($('#p2'), bebList(s)); }
@@ -884,7 +917,7 @@ ${sign}` };
     else if (tab === 'health') { patch($('#p1'), healthLeft(s, now)); patch($('#p2'), healthRight(s)); }
     else if (tab === 'setup') { if (!document.activeElement || !document.activeElement.matches('[data-len]')) patch($('#p1'), setupLen(s)); patch($('#p2'), setupTools(s, r)); }
   }
-  function go(t) { if (tab === t) return; tab = t; render(); pulse('enter', 800); }
+  function go(t) { lastTab[areaOf(t)] = t; if (tab === t) return; tab = t; render(); pulse('enter', 800); window.scrollTo(0, 0); }
   /* ---------- Health (Nov 23): connections, errors from phones, and every host action ---------- */
   function phoneRows(s, now) {
     const rank = { offline: 0, flaky: 1, 'never signed in': 2, online: 3, 'no-show': 4 };
@@ -926,6 +959,231 @@ ${sign}` };
       list.map(e => `<div class="sys"><div style="flex:1;min-width:0"><b>Item ${e.item} · ${esc(e.title)}</b><small>${esc(e.holder)}${e.clue ? ' · clue ' + e.clue : ''}</small></div><span class="mono" style="font-size:12px;color:${ev[e.code] ? 'var(--accent)' : 'var(--mute)'}">${ev[e.code] ? 'scanned ' + esc(wallTime(ev[e.code].at)) : 'not scanned'}</span></div>`).join(''));
   }
 
+  /* ---------- undo (Dec 19) ----------
+     Every host action writes a line to the activity log. When a write carries one, the terminal also remembers
+     what that write changed (the values just before it), so Undo (Ctrl+Z, or the button in the top bar) can put
+     them back. Automatic work (the clock, cues, scheduled sends, handler merges) is never on the list.
+     A buzz can't be unbuzzed; an undone message disappears from phones, though they may have seen it. */
+  const UNDO = []; let auto = 0, undoing = false;
+  const quiet = fn => { auto++; try { return fn(); } finally { auto--; } };
+  {
+    const raw = DB.update.bind(DB);
+    DB.update = u => {
+      try {
+        const keys = Object.keys(u || {}), log = keys.filter(k => k.startsWith('log/')).map(k => u[k]).find(l => l && l.text);
+        if (!auto && !undoing && ME && log && keys.some(k => !k.startsWith('log/'))) {
+          const view = DB.get() || {}, inv = {};
+          keys.forEach(k => { if (k.startsWith('log/')) return; const prev = getPath(view, k); inv[k] = prev === undefined ? null : JSON.parse(JSON.stringify(prev)); });
+          UNDO.push({ label: log.text, inv, at: Date.now() }); if (UNDO.length > 25) UNDO.shift();
+        }
+      } catch (e) { console.warn('[undo]', e); }
+      return raw(u);
+    };
+  }
+  function undo() {
+    const x = UNDO[UNDO.length - 1]; if (!x) return toast('Nothing to undo');
+    if (!Ask.sure(`Undo this? “${x.label}”`, undo, { title: 'Undo', ok: 'Undo it' })) return;
+    UNDO.pop();
+    const u = Object.assign({}, x.inv); Clock.log(u, 'host', 'Undid: ' + x.label);
+    undoing = true; try { DB.update(u); } finally { undoing = false; }
+    toast('Undone: ' + x.label.slice(0, 70)); render();
+  }
+
+  /* ---------- money, the one place it changes by hand (the ± buttons and the command bar) ---------- */
+  function grant(w, amt) {
+    const u = { ['nw/tx/' + uid('t')]: amt > 0 ? { from: 'host', to: w, amt, memo: 'Host adjustment', by: 'host', at: Date.now() } : { from: w, to: 'host', amt: -amt, memo: 'Host adjustment', by: 'host', at: Date.now() } };
+    /* the account holder's phone gets a bank notice, like a real deposit or charge */
+    NW.membersOf(w).forEach(id => { u['feed/' + uid('w')] = { to: [id], title: 'NightBank', text: amt > 0 ? `${NW.money(amt)} was deposited to your account.` : `${NW.money(-amt)} was withdrawn from your account.`, at: Date.now(), kind: 'nw' }; });
+    Clock.log(u, 'host', `${amt > 0 ? 'Added' : 'Removed'} ${NW.money(Math.abs(amt))} ${amt > 0 ? 'to' : 'from'} ${NW.wname(w)}.`); DB.update(u); toast(`${amt > 0 ? '+' : '−'}${NW.money(Math.abs(amt))} · ${NW.wname(w)}`);
+  }
+  /* press one of the terminal's own buttons from code (the command bar reuses their checks and confirmations) */
+  const fire = (attr, val) => { const b = document.createElement('button'); b.setAttribute(attr, val); hostClick({ target: b }); };
+
+  /* ---------- send later (Dec 19): a message or a buzz at a set time ----------
+     Saved in the hosts-only place (sched/{id}). The main host's terminal sends each one when its time comes,
+     so it only goes out while that terminal is open; one more than 10 minutes late is marked missed instead. */
+  const fmtAt = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  /** the next time the clock reads h:m (no am/pm given: whichever of the two comes first) */
+  function atTime(h, m, ap, exact) {
+    h = Number(h); m = Number(m) || 0; if (!(h >= 0 && h < 24 && m >= 0 && m < 60)) return null;
+    const hours = exact || h > 12 || h === 0 ? [h] : ap ? [(h % 12) + (ap === 'pm' ? 12 : 0)] : [h % 12, (h % 12) + 12];
+    const c = []; for (const d of [0, 1]) for (const hh of hours) { const x = new Date(); x.setSeconds(0, 0); x.setDate(x.getDate() + d); x.setHours(hh, m); c.push(x.getTime()); }
+    return c.filter(x => x > Date.now()).sort((a, b) => a - b)[0] || null;
+  }
+  function schedule(at, job) {
+    if (!at) return toast("That time didn't make sense", 'warn');
+    const u = { ['sched/' + uid('s')]: Object.assign({ at, made: Date.now(), by: ME.role }, job) };
+    Clock.log(u, 'host', `Scheduled ${job.kind === 'pulse' ? 'a buzz' : 'a message to ' + G.toLabel(job.to)} for ${fmtAt(at)}: ${job.kind === 'pulse' ? job.title : job.text}`);
+    DB.update(u); toast(`Scheduled for ${fmtAt(at)}`);
+  }
+  function fireDue() {
+    const s = DB.get() || {}, now = Date.now();
+    Object.entries(s.sched || {}).forEach(([k, j]) => {
+      if (!j || j.done || !j.at || j.at > now) return;
+      quiet(() => {
+        if (now - j.at > 600000) return DB.update({ ['sched/' + k + '/done']: now, ['sched/' + k + '/missed']: true });
+        DB.update({ ['sched/' + k + '/done']: now });
+        if (j.kind === 'pulse') { Pulse.send(j.title, j.text); const l = {}; Clock.log(l, 'host', 'Scheduled buzz went out: ' + j.title); DB.update(l); }
+        else sendMessage(j.to, j.text, j.title || 'From the host');
+      });
+    });
+  }
+  function schedForm() {
+    const groups = Object.keys(STORY.groups).filter(g => !scope() || scope().includes(g));
+    return panel('Send later', 'a message or a buzz at a set time', `<form id="sf" class="sf">
+      <div class="sf-row"><select class="field" id="sk" aria-label="What to send"><option value="msg">Message</option>${ME.role === 'main' ? '<option value="pulse">Buzz every phone</option>' : ''}</select>
+        <select class="field" id="sto" aria-label="Who to">${scope() ? '' : '<option value="all">Everyone</option>'}${groups.map(g => `<option value="g:${g}">${esc(STORY.groups[g].name)} (group)</option>`).join('')}${cast().slice().sort((a, b) => nameKey(a.name).localeCompare(nameKey(b.name))).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="sf-row"><label class="sf-in">In <input class="field mono" id="smin" type="number" min="1" max="240" value="10" inputmode="numeric" aria-label="Minutes from now"> min</label><span class="mute">or at</span><input class="field mono" id="sat" type="time" aria-label="At a set time"></div>
+      <textarea class="field" id="stx" rows="2" placeholder="What should the phones say?"></textarea>
+      <div class="row"><button class="btn primary" type="submit">Schedule</button><span class="err" id="se" role="alert"></span></div>
+      <p class="mute sf-tip">Faster: press <kbd>Ctrl K</kbd> and type “in 10 min buzz Look up” or “at 8:45 message everyone: last call at the bar”.</p></form>`);
+  }
+  function schedList(s) {
+    const all = Object.entries(s.sched || {}).map(([k, j]) => Object.assign({ k }, j)).filter(j => j && j.at);
+    const up = all.filter(j => !j.done).sort((a, b) => a.at - b.at), past = all.filter(j => j.done).sort((a, b) => b.done - a.done).slice(0, 5);
+    const what = j => j.kind === 'pulse' ? 'Buzz every phone' : 'Message to ' + G.toLabel(j.to);
+    const row = j => `<div class="sys${j.done ? ' sched-done' : ''}"><div style="flex:1;min-width:0"><b>${esc(fmtAt(j.at))} · ${esc(what(j))}</b><small>${esc(j.kind === 'pulse' ? j.title : j.text)}${j.done ? (j.missed ? ' · missed (the main terminal was closed)' : ' · sent') : ' · in ' + Math.max(1, Math.ceil((j.at - Date.now()) / 60000)) + ' min'}</small></div>${j.done ? '' : `<button class="btn small ghost" data-schedx="${esc(j.k)}">Cancel</button>`}</div>`;
+    return panel(`Scheduled · ${up.length}`, ME.role === 'main' ? 'this terminal sends them' : "the main host's terminal sends them", (up.map(row).join('') || '<div class="empty">Nothing scheduled.</div>') + (past.length ? `<div class="deck-lbl" style="margin:12px 0 4px">Already gone</div>${past.map(row).join('')}` : ''));
+  }
+
+  /* ---------- the command bar (Dec 19): Ctrl+K, K, the Command button, or ⚡ on a phone ----------
+     Type what you want in plain words and press Enter:
+       give kit 5000 · take 2000 from vivienne · message fbi: meet in the lobby · buzz Look up
+       freeze casey · throw out bo · no-show jamie · post as drew: … · jump to the accusation
+       in 10 min buzz The lights go out · at 8:45 message everyone: last call
+     or just type a name to open that player's panel. Risky ones still ask first. */
+  const Cmd = (() => {
+    let el = null, list = [], sel = 0;
+    const lc = x => String(x || '').toLowerCase().trim();
+    const isMain = () => ME.role === 'main';
+    function person(word) {
+      const w = lc(word).replace(/^@/, ''); if (!w) return null;
+      const c = cast(), parts = x => lc(x.name).replace(/^dr\.\s*/, '').split(/\s+/);
+      return c.find(x => lc(x.name) === w || x.id === w) || c.find(x => parts(x)[0] === w || parts(x).slice(-1)[0] === w || lc(x.alias) === w)
+        || c.find(x => lc(x.name).replace(/^dr\.\s*/, '').startsWith(w)) || (w.length >= 3 ? c.find(x => lc(x.name).includes(w)) : null) || null;
+    }
+    function target(word) {
+      const w = lc(word); if (!w) return null;
+      if (/^(everyone|everybody|all|the room|every phone)$/.test(w)) return scope() ? null : 'all';
+      const g = Object.keys(STORY.groups).find(k => (!scope() || scope().includes(k)) && (k === w || lc(STORY.groups[k].name) === w || lc(STORY.groups[k].name).startsWith(w) || (w.endsWith('s') && k === w.slice(0, -1)) || ('the ' + lc(STORY.groups[k].name)) === w));
+      if (g) return 'g:' + g;
+      const p = person(w); return p ? p.id : null;
+    }
+    function money(who, n, out) {
+      const p = person(who), w = p && NW.walletOf(p); if (!w || !n) return;
+      const acct = NW.wname(w) === p.name ? p.name : `${p.name} (${NW.wname(w)})`;
+      const go = () => { if (!Ask.sure(`${n > 0 ? 'Add' : 'Take'} ${NW.money(Math.abs(n))} ${n > 0 ? 'to' : 'from'} ${NW.wname(w)}?`, go, { title: 'NightBank', ok: n > 0 ? 'Add it' : 'Take it' })) return; grant(w, n); };
+      out.push({ label: `${n > 0 ? 'Give' : 'Take'} ${NW.money(Math.abs(n))} ${n > 0 ? 'to' : 'from'} ${acct}`, hint: `the account has ${NW.money(NW.balance(DB.get(), w))}${NW.membersOf(w).length > 1 ? ' · shared by ' + NW.membersOf(w).length + ' people' : ''}`, ic: 'money', run: go });
+    }
+    /** what typed words could mean, best first */
+    function smart(q) {
+      const out = []; let m; q = String(q || '').trim(); if (!q) return out;
+      if ((m = /^(?:in\s+(\d+)\s*(?:m|mins?|minutes?)?|at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)\s+(.+)$/i.exec(q))) {
+        const at = m[1] ? Date.now() + Number(m[1]) * 60000 : atTime(m[2], m[3] || 0, m[4] && m[4].toLowerCase());
+        if (at) smart(m[5]).filter(x => x.later).forEach(x => out.push({ label: `At ${fmtAt(at)}: ${x.label}`, hint: 'scheduled · listed on the Messages tab', ic: 'clock', run: () => schedule(at, x.later) }));
+        return out;
+      }
+      if (isMain() && (m = /^(?:buzz|pulse|flash)\b(?:\s+(?:everyone|all|every phone|the room))?\s*[:\-]?\s*(.*)$/i.exec(q))) {
+        const title = m[1].trim() || 'Look up.';
+        const go = () => { if (!Ask.sure(`Buzz every phone in the room now? Every screen shows “${title}”.`, go, { title: 'Buzz every phone', ok: 'Buzz' })) return; Pulse.send(title); toast('Every phone is buzzing', 'gold'); };
+        out.push({ label: `Buzz every phone: “${title}”`, hint: 'every screen flashes', ic: 'pulse', later: { kind: 'pulse', title, text: '' }, run: go });
+      }
+      if ((m = /^(?:message|msg|tell|text)\s+(.+)$/i.exec(q))) {
+        const rest = m[1]; let to = null, text = '';
+        const c = /^(.+?)\s*[:\-–]\s*(.*)$/.exec(rest);
+        if (c && target(c[1])) { to = target(c[1]); text = c[2]; }
+        else { const w = rest.split(/\s+/); for (let n = Math.min(3, w.length); n >= 1 && !to; n--) { const t = target(w.slice(0, n).join(' ')); if (t) { to = t; text = w.slice(n).join(' '); } } }
+        text = String(text || '').trim();
+        const title = isMain() ? 'From the host' : 'From your handler';
+        if (to && text) out.push({ label: `Message ${G.toLabel(to)}: “${text}”`, hint: 'sends now', ic: 'qmsg', later: { kind: 'msg', to, text, title }, run: () => { sendMessage(to, text, title); toast('Sent to ' + G.toLabel(to)); } });
+        else if (to) out.push({ label: `Message ${G.toLabel(to)}…`, hint: 'now type the message', ic: 'qmsg', keep: `message ${to === 'all' ? 'everyone' : to.startsWith('g:') ? lc(STORY.groups[to.slice(2)].name) : lc(G.byId(to).name.split(' ')[0])}: ` });
+      }
+      if (isMain() && ((m = /^(?:give|add|pay)\s+\$?([\d.,]+\s*[kmb]?)\s+to\s+(.+)$/i.exec(q)) || (m = /^(?:give|add|pay)\s+(.+?)\s+\$?([\d.,]+\s*[kmb]?)$/i.exec(q)))) {
+        const num = /^[\d.,]/.test(m[1]); money(num ? m[2] : m[1], NW.amount(num ? m[1] : m[2]), out);
+      }
+      if (isMain() && ((m = /^(?:take|remove|fine|charge|deduct)\s+\$?([\d.,]+\s*[kmb]?)\s+from\s+(.+)$/i.exec(q)) || (m = /^(?:take|fine|charge|deduct)\s+(.+?)\s+\$?([\d.,]+\s*[kmb]?)$/i.exec(q)))) {
+        const num = /^[\d.,]/.test(m[1]); money(num ? m[2] : m[1], -NW.amount(num ? m[1] : m[2]), out);
+      }
+      if (isMain() && (m = /^(un)?freeze\s+(.+)$/i.exec(q))) { const p = person(m[2]), w = p && NW.walletOf(p); if (w) { const fz = NW.frozen(DB.get(), w); out.push({ label: `${fz ? 'Unfreeze' : 'Freeze'} ${p.name}'s account (${NW.wname(w)})`, hint: NW.membersOf(w).length > 1 ? 'a shared account: everyone on it is frozen' : 'they can still receive money', ic: 'money', run: () => fire('data-nwfreeze', w) }); } }
+      if (isMain() && (m = /^(?:throw out|throw|kick(?: out)?|eject|let (?:back )?in|readmit)\s+(.+)$/i.exec(q))) { const p = person(m[1]); if (p) out.push({ label: `${NW.isOut(DB.get(), p.id) ? 'Let back in' : 'Throw out'}: ${p.name}`, hint: NW.isOut(DB.get(), p.id) ? 'they get their vote and money back' : 'no vote at the end, money locked', ic: 'people', run: () => fire('data-out', p.id) }); }
+      if (isMain() && (m = /^no-?show\s+(.+)$/i.exec(q))) { const p = person(m[1]); if (p) out.push({ label: `${G.noshow(DB.get(), p.id) ? 'Undo no-show' : 'Mark as no-show'}: ${p.name}`, hint: p.role, ic: 'people', run: () => fire('data-noshow', p.id) }); }
+      if (isMain() && (m = /^post as\s+(.+?)\s*[:\-]\s*(.+)$/i.exec(q))) {
+        const p = person(m[1]), text = m[2].trim();
+        if (p) out.push({ label: `Post on Bebbit as ${p.name}: “${text}”`, hint: 'appears under their name on every phone', ic: 'bebbit', run: () => { const u = {}; Bebbit.post(u, { by: p.id, text, plant: true }); Clock.log(u, 'host', `Posted on Bebbit as ${p.name}.`); DB.update(u); toast('Posted as ' + p.name.split(' ')[0]); } });
+      }
+      return out;
+    }
+    /** everything else the bar can do, filtered by the typed words */
+    function base() {
+      const s = DB.get() || {}, r = Clock.read(s), it = [], main = isMain();
+      const add = (label, hint, ic, run, kw, keep) => it.push({ label, hint, ic, run, kw, keep });
+      if (r.state === 'before' && main) add('Start the night', 'Space', 'clock', () => act('start'), 'begin clock');
+      if (r.state === 'live') add('Pause the clock', 'Space', 'clock', () => act('pause'), 'stop hold');
+      if (r.state === 'paused') add('Resume the clock', 'Space', 'clock', () => act('resume'), 'continue unpause');
+      if (isLive(r)) { add('Add 5 minutes to this phase', '+', 'clock', () => act('add5'), 'more time extend'); add('Take away 1 minute', '−', 'clock', () => act('sub1'), 'less time shorten'); }
+      if (main && r.state !== 'over') add('Next phase', 'N', 'clock', () => act('next'), 'advance skip move on');
+      if (main && r.i > 0) add('Back one phase', 'B', 'clock', () => act('back'), 'previous');
+      if (main) add('Buzz every phone…', 'or type “buzz” and the words', 'pulse', () => act('pulse'), 'pulse flash vibrate alert');
+      add('Message…', 'type “message fbi: …”', 'qmsg', null, 'send text tell', 'message ');
+      add('Send later…', '“in 10 min buzz …” · “at 8:45 message everyone: …”', 'clock', null, 'schedule timer later delay', 'in 10 min ');
+      if (main) add('Give or take money…', '“give kit 5000” · “take 2000 from bo”', 'money', null, 'nightbank cash dollars', 'give ');
+      if (main) add('Open the Bebbit wall', 'for the projector', 'go', () => window.open('wall.html', '_blank', 'noopener'), 'screen projector feed tv');
+      if (main) add('Open the big screen', 'the vote and the reveal', 'go', () => window.open('reveal.html', '_blank', 'noopener'), 'projector reveal tv');
+      const u = UNDO[UNDO.length - 1]; if (u) add(`Undo: ${u.label}`, 'Ctrl Z', 'undo', () => undo(), 'revert oops');
+      areas().forEach(([aid, al, ts]) => ts.forEach(([t, l]) => add(`Go to ${l}`, al, 'go', () => go(t), 'section tab open page')));
+      if (main) STORY.phases.forEach((p, i) => add(`Jump to ${p.name}`, `phase ${i + 1} · starts ${hmm(Clock.startOf(s, i))}`, 'clock', () => fire('data-jump', String(i)), 'phase ' + p.short));
+      if (main) { add('Print pages', 'evidence, posters, badges', 'go', () => window.open('print.html', '_blank', 'noopener'), 'printing'); add('Host books', 'scripts and cheat cards', 'go', () => window.open('books.html', '_blank', 'noopener'), 'script guide'); }
+      add(document.body.classList.contains('ht-private') ? 'Show the screen' : 'Hide the screen', 'P', 'go', () => act('privacy'), 'privacy blur');
+      add('Keyboard shortcuts', '?', 'go', () => act('keys'), 'help keys');
+      cast().forEach(c => add(c.name, `${c.role} · ${STORY.groups[c.group].name} · open their panel`, 'people', () => { W.id = c.id; W.locked = true; render(); }, [c.alias || '', c.code, c.id, 'player person'].join(' ')));
+      return it;
+    }
+    function build(q) {
+      const words = lc(q).split(/\s+/).filter(Boolean);
+      if (!words.length) return base().filter(x => !['people'].includes(x.ic) && !/^(Go to|Jump to|Print|Host books|Keyboard)/.test(x.label)).slice(0, 10);
+      const hay = x => lc(x.label + ' ' + (x.kw || '') + ' ' + (x.hint || ''));
+      const b = base().filter(x => words.every(w => hay(x).includes(w)));
+      b.sort((a, c) => (lc(c.label).startsWith(words[0]) ? 1 : 0) - (lc(a.label).startsWith(words[0]) ? 1 : 0));
+      return smart(q).concat(b).slice(0, 10);
+    }
+    const IC = () => ({ go: I('<path d="M5 12h13M13 6l6 6-6 6"/>'), clock: ICON.tonight, pulse: TICON.pulse, qmsg: ICON.messages, money: I('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>'), people: ICON.people, bebbit: ICON.bebbit, undo: TICON.undo });
+    function draw() {
+      const box = el.querySelector('.cmdk-list'), ic = IC();
+      box.innerHTML = list.map((x, i) => `<button type="button" class="cmdk-it${i === sel ? ' on' : ''}" data-ci="${i}" role="option" aria-selected="${i === sel}">${ic[x.ic] || ic.go}<span><b>${esc(x.label)}</b>${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</span>${i === sel ? '<kbd>Enter</kbd>' : ''}</button>`).join('')
+        || `<div class="cmdk-none">No match. Try ${isMain() ? '“give kit 5000”, “message fbi: …”, “buzz Look up”, “freeze casey”, “in 10 min buzz”' : '“message ' + esc(STORY.groups[(scope() || ['fbi'])[0]].name.toLowerCase()) + ': …”, “in 10 min message …”, “pause”'}, or a player’s name.</div>`;
+      const on = box.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    }
+    function refresh() { list = build(el.querySelector('input').value); sel = 0; draw(); }
+    function choose(i) {
+      const x = list[i]; if (!x) return;
+      if (!x.run && x.keep) { const inp = el.querySelector('input'); inp.value = x.keep; inp.focus(); return refresh(); }
+      close(); setTimeout(() => { try { x.run(); } catch (e) { console.error(e); toast("That didn't work", 'warn'); } render(); }, 0);
+    }
+    function open(pre) {
+      if (!ME) return;
+      if (el) { el.querySelector('input').focus(); return; }
+      el = document.createElement('div'); el.className = 'cmdk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Command bar');
+      el.innerHTML = `<div class="cmdk-box"><div class="cmdk-in">${TICON.cmd}<input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or a name…" aria-label="Command"><kbd>Esc</kbd></div>
+        <div class="cmdk-list" role="listbox"></div>
+        <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> run</span><span class="cmdk-ex">${isMain() ? '“give kit 5000” · “message fbi: …” · “in 10 min buzz”' : '“message your group: …” · “in 10 min message …”'}</span></div></div>`;
+      document.body.appendChild(el);
+      const inp = el.querySelector('input'); inp.value = pre || '';
+      inp.addEventListener('input', refresh);
+      inp.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(list.length - 1, sel + 1); draw(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
+        else if (e.key === 'Enter') { e.preventDefault(); choose(sel); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(); }
+        else if (e.key === 'Tab' && list[sel] && list[sel].keep) { e.preventDefault(); choose(sel); }
+      });
+      el.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (b) return choose(Number(b.dataset.ci)); if (e.target === el) close(); });
+      refresh(); setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 0);
+    }
+    function close() { if (el) { el.remove(); el = null; } }
+    return { open, close, isOpen: () => !!el, build };
+  })();
+
   /* every button and every shortcut ends up here */
   function act(a) {
     const s = DB.get(), r = Clock.read(s);
@@ -950,6 +1208,9 @@ ${sign}` };
     else if (a === 'fbibonus') { const u = { 'fbi/bonus': ((s.fbi && s.fbi.bonus) || 0) + 1 }; Clock.log(u, 'host', 'Gave the FBI one extra lookup.'); DB.update(u); toast('The FBI got one extra lookup'); }
     else if (a === 'wclose') { W.id = null; render(); }
     else if (a === 'wlock') { W.locked = !W.locked; render(); toast(W.locked ? 'Watching only' : 'You control their phone now', W.locked ? '' : 'warn'); }
+    else if (a === 'cmd') Cmd.open();
+    else if (a === 'qmsg') Cmd.open('message ');
+    else if (a === 'undo') undo();
     else if (a === 'privacy') setPrivate(!document.body.classList.contains('ht-private'));
     else if (a === 'keys') { const k = $('#keys'); if (k.hidden) { k.innerHTML = keysSheet(); k.hidden = false; } else k.hidden = true; }
     else if (a === 'signout') { try { localStorage.removeItem('vh:keephost'); } catch (e) { } Session.signOut(); ME = null; login(); }
@@ -957,6 +1218,7 @@ ${sign}` };
 
   function hostClick(e) {
     if (!ME || Ask.isOpen()) return;
+    if (e.target.closest && e.target.closest('.cmdk')) return;
     const q = sel => e.target.closest(sel);
     let t;
     if (e.target.id === 'keys') { $('#keys').hidden = true; return; }
@@ -979,7 +1241,10 @@ ${sign}` };
     }
     if ((t = q('[data-rv-ov]'))) { const [k, v] = t.dataset.rvOv.split(':'); DB.update({ ['reveal/override/' + k]: v === 'auto' ? null : v === 'win' }); return toast('Result updated'); }
     if ((t = q('[data-filter]'))) { filter = t.dataset.filter; if (t.dataset.tab) { tab = t.dataset.tab; pulse('enter', 800); } $('#p0') && ($('#p0')._html = null); return render(); }
+    if ((t = q('[data-area]'))) { const a = areas().find(x => x[0] === t.dataset.area); if (a) go(a[2].some(x => x[0] === lastTab[a[0]]) ? lastTab[a[0]] : a[2][0][0]); return; }
     if ((t = q('[data-tab]'))) return go(t.dataset.tab);
+    if ((t = q('[data-bpin]'))) { const id = t.dataset.bpin, cur = (DB.get().wall || {}).pin, on = !(cur && cur.id === id && Date.now() - cur.at < 60000), u = { 'wall/pin': on ? { id, at: Date.now() } : null }; Clock.log(u, 'host', on ? 'Put a Bebbit post on the wall.' : 'Took a post off the wall.'); DB.update(u); return toast(on ? 'On the Bebbit wall for a minute' : 'Off the wall'); }
+    if ((t = q('[data-schedx]'))) { const k = t.dataset.schedx, j = ((DB.get().sched || {})[k]) || {}, u = { ['sched/' + k]: null }; Clock.log(u, 'host', `Cancelled a scheduled ${j.kind === 'pulse' ? 'buzz' : 'message'} (${fmtAt(j.at)}).`); DB.update(u); return toast('Cancelled'); }
     if ((t = q('[data-jump]'))) { const i = Number(t.dataset.jump), r = Clock.read(DB.get()); if (i === r.i && isLive(r)) return; if (Ask.sure(`Jump to "${STORY.phases[i].name}" and start it now?`, () => hostClick(e), { title: 'The clock', ok: 'Jump there' })) Clock.start(i); return; }
     if ((t = q('[data-cue]'))) { const [i, j] = t.dataset.cue.split(':').map(Number), u = {}; Clock.cue(u, STORY.phases[i], j); DB.update(u); return toast('Cue sent'); }
     if ((t = q('[data-clue]'))) { const n = t.dataset.clue, s = DB.get(), on = !(s.clues && s.clues[n]); DB.update({ ['clues/' + n]: on ? { at: Date.now() } : null }); return toast(`${n} ${on ? 'marked found' : 'unmarked'}`); }
@@ -989,10 +1254,7 @@ ${sign}` };
       return Ask.input(`How much should go into ${NW.wname(w)}? Type a minus sign to take money out (for example -5000, or 2.5M).`, '10000', v => {
       const neg = /^\s*-/.test(v), amt = (neg ? -1 : 1) * NW.amount(String(v).replace(/^\s*-/, ''));
       if (!amt) return toast('No change: that amount wasn\'t a number', 'warn');
-      const u = { ['nw/tx/' + uid('t')]: amt > 0 ? { from: 'host', to: w, amt, memo: 'Host adjustment', by: 'host', at: Date.now() } : { from: w, to: 'host', amt: -amt, memo: 'Host adjustment', by: 'host', at: Date.now() } };
-      /* the account holder's phone gets a bank notice, like a real deposit or charge */
-      NW.membersOf(w).forEach(id => { u['feed/' + uid('w')] = { to: [id], title: 'NightBank', text: amt > 0 ? `${NW.money(amt)} was deposited to your account.` : `${NW.money(-amt)} was withdrawn from your account.`, at: Date.now(), kind: 'nw' }; });
-      Clock.log(u, 'host', `${amt > 0 ? 'Added' : 'Removed'} ${NW.money(Math.abs(amt))} ${amt > 0 ? 'to' : 'from'} ${NW.wname(w)}.`); DB.update(u); toast(`${amt > 0 ? '+' : '−'}${NW.money(Math.abs(amt))} · ${NW.wname(w)}`);
+      grant(w, amt);
       }, { title: 'NightBank', ok: 'Apply' });
     }
     if ((t = q('[data-nwfreeze]'))) {
@@ -1086,19 +1348,23 @@ ${sign}` };
   /* keyboard: never while typing in a box */
   document.addEventListener('keydown', e => {
     if (!ME || !$('#wrap')) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); return Cmd.open(); }
+    if (Cmd.isOpen()) return;
     const el = e.target, typing = el.closest && el.closest('input, textarea, select, [contenteditable]');
     if (typing) {
       if (e.key === 'Escape') el.blur();
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && el.id === 'mtx') { e.preventDefault(); $('#mf').requestSubmit(); }
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z') && !Ask.isOpen()) { e.preventDefault(); return undo(); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key, tabs = tabList(), r = Clock.read(DB.get());
     /* P works first, and while the screen is hidden every other key is ignored */
     if (k === 'p' || k === 'P') { e.preventDefault(); return act('privacy'); }
     if (document.body.classList.contains('ht-private')) return;
-    if (k === 'Escape') { $('#keys').hidden = true; return; }
-    if (/^[1-9]$/.test(k) && tabs[Number(k) - 1]) { e.preventDefault(); return go(tabs[Number(k) - 1][0]); }
+    if (k === 'Escape') { if (!$('#keys').hidden) { $('#keys').hidden = true; return; } if (W.id) { W.id = null; render(); } return; }
+    if (/^[1-9]$/.test(k) && flat()[Number(k) - 1]) { e.preventDefault(); return go(flat()[Number(k) - 1]); }
+    if (k === 'k' || k === 'K') { e.preventDefault(); return Cmd.open(); }
     if (k === ' ') { e.preventDefault(); if (r.state === 'live') act('pause'); else if (r.state === 'paused') act('resume'); else if (r.state === 'before' && ME.role === 'main' && !Ask.isOpen()) Ask.sure('Start the night now?', () => act('start'), { title: 'The clock', ok: 'Start the night' }); return; }
     if (k === '+' || k === '=' || e.code === 'Equal' || e.code === 'NumpadAdd') return act('add5');
     if (k === '-' || k === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract') return act('sub1');
@@ -1149,6 +1415,14 @@ ${sign}` };
     else if (t.matches('[data-set="jump"]') && t.value !== '') { const i = Number(t.value); t.value = ''; Ask.sure('Jump to "' + STORY.phases[i].name + '" and start it now?', () => Clock.start(i), { title: 'The clock', ok: 'Jump there' }); }
   });
   document.addEventListener('submit', e => {
+    if (e.target.id === 'sf') {
+      e.preventDefault();
+      const kind = $('#sk').value, text = $('#stx').value.trim(), hm = $('#sat').value, min = Number($('#smin').value);
+      if (kind === 'msg' && !text) { $('#se').textContent = 'Write the message first.'; return; }
+      const at = hm ? atTime(hm.split(':')[0], hm.split(':')[1], null, true) : Date.now() + (min > 0 ? min : 10) * 60000;
+      schedule(at, kind === 'pulse' ? { kind, title: text || 'Look up.', text: '' } : { kind, to: $('#sto').value, text, title: ME.role === 'main' ? 'From the host' : 'From your handler' });
+      $('#stx').value = ''; $('#sat').value = ''; $('#se').textContent = ''; return;
+    }
     if (e.target.id === 'bf') {
       e.preventDefault();
       hb.text = $('#btx').value.trim(); hb.as = $('#bas').value;
@@ -1183,7 +1457,7 @@ ${sign}` };
   DB.loaded().then(() => { if (tidied || !ME || ME.role !== 'main') return; tidied = true; const s = DB.get(), u = {};
     Object.entries(s.players || {}).forEach(([id, p]) => { const c = p && p.profile && p.profile.change; if (c && c.note) { u['changereq/' + id] = { note: c.note, at: c.at || Date.now() }; u['players/' + id + '/profile/change/note'] = null; } });
     if (Object.keys(u).length) DB.update(u); });
-  DB.on(s => { Handlers.apply(s); render(s); });
+  DB.on(s => { quiet(() => Handlers.apply(s)); render(s); });
   /* only the main host's terminal runs the clock, so two host screens never send a cue twice */
-  setInterval(() => { if (ME) { if (ME.role === 'main') { Clock.tick(); if (typeof Vote !== 'undefined' && Vote.publish) Vote.publish(DB.get()); } render(); } }, 500);
+  setInterval(() => { if (ME) { if (ME.role === 'main') quiet(() => { Clock.tick(); if (typeof Vote !== 'undefined' && Vote.publish) Vote.publish(DB.get()); fireDue(); }); render(); } }, 500);
 })();

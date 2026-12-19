@@ -127,7 +127,7 @@ const Route = (() => {
     { at: 'beb/posts', fn: () => ['pub'], fields: { real: it => it.real && G.byId(it.real) ? uniq(['p/' + it.real].concat(tracers())) : [] } }
   ];
   /* whole branches with one home (longest match wins); everything else is public */
-  const STATIC = [['nw/chat', 'g/crew'], ['fbi/detained', 'pub'], ['fbi', 'g/fbi'], ['log', 'h'], ['todo', 'h'], ['cohosts', 'h']];
+  const STATIC = [['nw/chat', 'g/crew'], ['fbi/detained', 'pub'], ['fbi', 'g/fbi'], ['log', 'h'], ['todo', 'h'], ['cohosts', 'h'], ['sched', 'h']];   /* sched: send-later messages and buzzes (Dec 19), hosts only */
   const under = (p, at) => p === at || p.startsWith(at + '/');
   function ruleFor(p) {
     const it = ITEMS.find(e => e.self ? under(p, e.at) : p.startsWith(e.at + '/'));
@@ -858,7 +858,7 @@ const Pulse = (() => {
     el.innerHTML = `<div><small>${esc(CONFIG.TITLE)}</small><b>${esc(p.title || 'Look up.')}</b>${p.text ? `<p>${esc(p.text)}</p>` : ''}<i>Tap to close</i></div>`;
     el.addEventListener('click', close);
     document.body.appendChild(el);
-    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 700]); } catch (e) { }
+    try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([400, 150, 400, 150, 700]); } catch (e) { }
     sound();
     clearTimeout(play.t); play.t = setTimeout(close, 7000);
   }

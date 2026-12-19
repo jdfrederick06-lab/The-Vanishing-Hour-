@@ -57,7 +57,9 @@
     const top = posts.slice().sort((a, b) => hot(s, b) - hot(s, a)).slice(0, 6);
     const newest = byNew[0];
     if (newest && newest.at > lastAt && lastAt && B.safeImg(newest.photo)) { featId = newest.id; featIdx = 0; }
-    const pick = (featId && posts.find(p => p.id === featId)) || top[featIdx % Math.max(1, top.length)];
+    /* the host can put any post up for a minute (Host > Bebbit > Show on wall) */
+    const pin = (s.wall || {}).pin, pinned = pin && Date.now() - pin.at < 60000 && posts.find(p => p.id === pin.id);
+    const pick = pinned || (featId && posts.find(p => p.id === featId)) || top[featIdx % Math.max(1, top.length)];
     const feat = $('#feat'), key = pick ? pick.id + ':' + B.nVotes(s, pick.id) + ':' + B.comments(s, pick.id).length : 'none';
     if (feat.dataset.key !== key) { feat.dataset.key = key; feat.innerHTML = feature(s, pick); }
 
