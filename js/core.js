@@ -807,3 +807,27 @@ const Eggs = {
     setTimeout(() => d.classList.add('out'), 6500); setTimeout(() => d.remove(), 7100);
   }
 };
+
+/* ---------- preview sandbox (Dec 19) ----------
+   A preview code word (STORY.demo, for Jacob's bosses) runs the page on the local database under its own name,
+   on that phone only (boot.js sets window.VH_DEMO). Its night is already running at Act I, so the shops, bank and
+   games all work; nothing reaches the live game and nobody else ever sees it. A small ribbon says so. */
+if (window.VH_DEMO) {
+  try {
+    const s = DB.fresh();
+    if (!s.clock || typeof s.clock.i !== 'number' || s.clock.i < 0) {
+      DB.update({
+        clock: { i: 1, startedAt: Date.now(), len: Clock.mins(s, 1) * 60000, paused: false, pausedAt: 0 },
+        'feed/preview_hi': { to: ['all'], title: 'Private preview', text: 'Welcome to The Vanishing Hour. The night is running just for you: buy, post, bet and snoop all you like. Nothing you do here reaches the real game, and nobody else can see it.', at: Date.now(), kind: 'msg' }
+      });
+    }
+  } catch (e) { console.warn('[preview]', e); }
+  const ribbon = () => {
+    if (document.getElementById('vh-preview')) return;
+    const r = document.createElement('div'); r.id = 'vh-preview';
+    r.textContent = 'Preview · only on this phone · nothing is saved to the real game';
+    r.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;padding:5px 12px;border-radius:999px;background:rgba(142,22,48,.92);color:#fff;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+    document.body.appendChild(r);
+  };
+  if (document.body) ribbon(); else document.addEventListener('DOMContentLoaded', ribbon);
+}

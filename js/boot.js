@@ -61,10 +61,11 @@
   async function tryCode(code) {
     if (plain) {
       const h = STORY.hosts.find(x => norm(x.code) === norm(code)), c = !h && STORY.characters.find(x => norm(x.code) === norm(code));
-      return h ? { kind: 'host', who: h } : c ? { kind: 'player', who: c } : null;
+      const d = !h && !c && (STORY.demo || []).find(x => norm(x.code) === norm(code)), dc = d && STORY.characters.find(x => x.id === d.as);
+      return h ? { kind: 'host', who: h } : c ? { kind: 'player', who: c } : dc ? { kind: 'player', who: dc, demo: true } : null;
     }
     const e = await entry(code).catch(() => null);
-    return e ? { kind: e.kind, who: e.kind === 'host' ? { name: e.name, label: e.label, role: e.role } : { id: e.id, name: e.name, group: e.group } } : null;
+    return e ? { kind: e.kind, who: e.kind === 'host' ? { name: e.name, label: e.label, role: e.role } : { id: e.id, name: e.name, group: e.group }, demo: !!e.demo } : null;
   }
   /** remember a good code for this tab (and this phone, for scanned QR codes), the same way Session.signIn does */
   function remember(kind, code) {
@@ -75,9 +76,14 @@
   const current = () => sessionStorage.getItem('vh:host') || sessionStorage.getItem('vh:code') ||
     (() => { try { return localStorage.getItem('vh:lasthost') || localStorage.getItem('vh:last'); } catch (e) { return null; } })();
 
+  /* Dec 19: a preview code word (STORY.demo) runs this page in a sandbox: the local database under its own name,
+     on this phone only. Nothing is sent to the live game, so a preview player is never seen and never counted. */
+  function sandbox() { window.VH_DEMO = true; if (typeof CONFIG !== 'undefined') { CONFIG.BACKEND = 'local'; CONFIG.GAME_ID = 'vh-preview'; } }
   async function story() {
     if (plain) {
       for (const f of ['story', 'evidence', 'reveal', 'dossiers'].filter(f => f === 'story' || need.includes(f))) await load(base + 'dev/settings/' + f + '.js');
+      const cur = norm(current()), d = cur && (STORY.demo || []).find(x => norm(x.code) === cur);
+      if (d) { const c = STORY.characters.find(x => x.id === d.as); if (c) { c.code = d.code; sandbox(); } }
       return;
     }
     if (!window.crypto || !crypto.subtle) { await load(ver(base + 'settings/public.js')); return; }
@@ -86,6 +92,7 @@
     if (as) { const r = await entry(as).catch(() => null); if (r) remember(r.kind, as); }
     let e = current() ? await entry(current()).catch(() => null) : null;
     if (!e) { await load(ver(base + 'settings/public.js')); return; }
+    if (e.demo) sandbox();
     await load(lockedUrl(e.bundle));
     let text;
     try { text = await open(await aes(e.key), L()[e.bundle]); }

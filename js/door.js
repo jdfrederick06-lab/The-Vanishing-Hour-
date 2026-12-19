@@ -172,7 +172,7 @@
     Boot.tryCode(code).then(r => {
       if (btn) btn.disabled = false;
       if (!r) return fail();
-      Boot.remember(r.kind, code); if (DB.reclaim) DB.reclaim();
+      Boot.remember(r.kind, code); if (DB.reclaim && !r.demo) DB.reclaim();   /* a preview code never signs in to the live game */
       welcome(r.kind, r.who);
     }, () => { if (btn) btn.disabled = false; fail(); });
   });
