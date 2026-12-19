@@ -170,6 +170,7 @@
       ${r.state === 'paused' ? '<button class="btn primary big pulse" data-act="resume">Resume <kbd>Space</kbd></button>' : '<button class="btn primary big" data-act="pause">Pause <kbd>Space</kbd></button>'}
       <div class="two"><button class="btn" data-act="sub1">−1 min <kbd>−</kbd></button><button class="btn" data-act="add5">+5 min <kbd>+</kbd></button></div>
       ${ME.role === 'main' ? `<div class="two"><button class="btn ghost" data-act="back">◂ Back <kbd>B</kbd></button><button class="btn ghost" data-act="next">Next ▸ <kbd>N</kbd></button></div>` : ''}
+      <div class="two"><button class="btn" data-act="pulse" title="Every phone in the room flashes and buzzes at once">Buzz every phone</button><a class="btn ghost" href="wall.html" target="_blank" rel="noopener" title="The live Bebbit feed, for a projector">Bebbit wall ↗</a></div>
       </div></section>`;
   }
 
@@ -931,6 +932,7 @@ ${sign}` };
     if (a === 'start') { if (r.state !== 'before' || ME.role !== 'main') return; Clock.start(0); toast('The night has started', 'gold'); }
     else if (a === 'pause') { if (r.state !== 'live') return; Clock.pause(); toast('Clock paused', 'warn'); }
     else if (a === 'resume') { if (r.state !== 'paused') return; Clock.resume(); toast('Clock running'); }
+    else if (a === 'pulse') { Ask.input('Buzz every phone in the room: every screen flashes with these words (and Android phones vibrate). Leave blank for "Look up."', '', v => { Pulse.send(String(v).trim() || 'Look up.'); toast('Every phone is buzzing', 'gold'); }, { title: 'Buzz every phone', ok: 'Buzz' }); }
     else if (a === 'add5') { if (!isLive(r)) return; Clock.add(5); toast('+5 minutes on this phase'); }
     else if (a === 'sub1') { if (!isLive(r)) return; Clock.add(-1); toast('−1 minute on this phase'); }
     else if (a === 'next') { if (ME.role !== 'main' || r.state === 'over') return; const nx = STORY.phases[Math.max(-1, r.i) + 1]; if (Ask.sure(nx ? `Move to "${nx.name}" now?` : 'End the night now?', () => act('next'), { title: 'The clock', ok: nx ? 'Move on' : 'End the night' })) { Clock.start(Math.max(-1, r.i) + 1); } }

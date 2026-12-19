@@ -343,6 +343,8 @@
   }
 
   DB.on(s => { watchAlerts(s); render(); });
+  /* the room-wide buzz at the big beats (Dec 19); not when the host is watching a phone */
+  if (!/[?&]watch=/.test(location.search)) Pulse.watch();
   enter();
   setInterval(render, 1000);
 })();

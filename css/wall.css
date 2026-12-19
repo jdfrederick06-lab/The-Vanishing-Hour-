@@ -1,0 +1,67 @@
+/* THE VANISHING HOUR — the Bebbit wall (wall.html), for a projector. Sized in vw/vh so it fills any screen. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #120c24; color: #f4f1ff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
+#root { position: relative; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; padding: 2.6vh 2.8vw 2.2vh; gap: 2.4vh; }
+.wl-glow { position: fixed; inset: -20%; z-index: 0; pointer-events: none; background: radial-gradient(40% 45% at 18% 20%, rgba(107, 76, 240, .45), transparent 70%), radial-gradient(38% 40% at 85% 80%, rgba(194, 71, 159, .38), transparent 70%); animation: wlDrift 30s ease-in-out infinite alternate; }
+@keyframes wlDrift { to { transform: translate(3%, -2%) scale(1.05); } }
+#root > * { position: relative; z-index: 1; }
+
+.wl-top { display: flex; align-items: center; gap: 1.2vw; }
+.wl-logo { width: 5.4vh; height: 5.4vh; border-radius: 1.4vh; display: grid; place-items: center; background: linear-gradient(140deg, #6b4cf0, #5b3fd6 50%, #c2479f); font: 800 3.2vh/1 'Plus Jakarta Sans', sans-serif; color: #fff; box-shadow: 0 .6vh 2.4vh rgba(107, 76, 240, .55); }
+.wl-brand b { display: block; font-size: 3.4vh; font-weight: 800; letter-spacing: -.02em; }
+.wl-brand span { font-size: 1.8vh; color: #b9b0dc; font-weight: 600; }
+.wl-live { margin-left: auto; display: flex; align-items: center; gap: .8vw; padding: 1vh 1.4vw; border-radius: 99px; background: rgba(255, 255, 255, .08); font-size: 2vh; font-weight: 700; }
+.wl-live em { font-style: normal; font-weight: 600; color: #b9b0dc; padding-left: .8vw; border-left: 1px solid rgba(255, 255, 255, .18); }
+.wl-dot { width: 1.2vh; height: 1.2vh; border-radius: 50%; background: #ff4f7a; box-shadow: 0 0 0 0 rgba(255, 79, 122, .7); animation: wlPing 1.8s infinite; }
+.wl-dot.off { background: #8d84b3; animation: none; }
+@keyframes wlPing { 70% { box-shadow: 0 0 0 1.2vh rgba(255, 79, 122, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 79, 122, 0); } }
+
+.wl-main { display: grid; grid-template-columns: 1.65fr 1fr; gap: 2.2vw; min-height: 0; }
+.wl-feat { min-height: 0; display: grid; }
+.wl-card { min-height: 0; display: grid; border-radius: 2.6vh; background: #fff; color: #18122b; overflow: hidden; box-shadow: 0 2vh 6vh rgba(0, 0, 0, .45); }
+.wl-card.has-img { grid-template-columns: 1.15fr 1fr; }
+.wl-in { animation: wlIn .7s cubic-bezier(.2, .8, .2, 1); }
+@keyframes wlIn { from { opacity: 0; transform: translateY(2vh) scale(.985); } }
+.wl-img { min-height: 0; background: #0c0818; }
+.wl-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-body { display: flex; flex-direction: column; justify-content: center; gap: 2.4vh; padding: 5vh 3.4vw; min-width: 0; }
+.wl-by { display: flex; align-items: center; gap: 1.1vw; }
+.wl-by b { display: block; font-size: 2.6vh; font-weight: 800; }
+.wl-by div span { font-size: 1.9vh; color: #6a6284; font-weight: 600; }
+.wl-av { flex: none; width: 4.6vh; height: 4.6vh; border-radius: 50%; display: grid; place-items: center; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.25); font-weight: 800; font-size: 1.7vh; background: #5b3fd6; }
+.wl-av.big { width: 7vh; height: 7vh; font-size: 2.6vh; }
+.wl-av.sys { background: linear-gradient(140deg, #6b4cf0, #c2479f); }
+.wl-text { margin: 0; font-size: 3.6vh; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; text-wrap: pretty; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
+.wl-text.huge { font-size: 5.4vh; line-height: 1.2; font-weight: 700; }
+.wl-tags { font-size: 2vh; color: #6a6284; font-weight: 600; display: flex; flex-wrap: wrap; gap: .5vw; align-items: center; }
+.wl-tags span { padding: .4vh .8vw; border-radius: 99px; background: #f1edff; color: #5b3fd6; font-weight: 700; }
+.wl-meta { display: flex; gap: 2vw; font-size: 2.2vh; font-weight: 700; color: #5b3fd6; }
+.wl-meta i { font-style: normal; }
+.wl-empty { align-self: center; justify-self: center; text-align: center; max-width: 34vw; }
+.wl-empty b { display: block; font-size: 4.4vh; font-weight: 800; margin-bottom: 1.4vh; }
+.wl-empty p { margin: 0; font-size: 2.4vh; color: #b9b0dc; line-height: 1.45; }
+
+.wl-side { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.wl-side h2 { margin: 0 0 1.6vh; font-size: 1.7vh; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #b9b0dc; }
+#stream { display: flex; flex-direction: column; gap: 1.3vh; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+.wl-row { display: flex; gap: .9vw; align-items: flex-start; padding: 1.5vh 1.1vw; border-radius: 1.8vh; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); }
+.wl-row.fresh { animation: wlNew 1.2s cubic-bezier(.2, .8, .2, 1); }
+@keyframes wlNew { from { opacity: 0; transform: translateX(3vw); background: rgba(107, 76, 240, .5); } }
+.wl-rb { flex: 1; min-width: 0; }
+.wl-rb b { display: block; font-size: 1.9vh; font-weight: 800; }
+.wl-rb b span { font-weight: 600; color: #b9b0dc; }
+.wl-rb p { margin: .5vh 0 0; font-size: 1.95vh; line-height: 1.38; color: #e6e1fb; overflow-wrap: anywhere; }
+.wl-rb em { color: #b9b0dc; }
+.wl-row > img { flex: none; width: 7.4vh; height: 7.4vh; border-radius: 1.2vh; object-fit: cover; }
+.wl-none { color: #b9b0dc; font-size: 2vh; }
+
+.wl-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 1vw; font-size: 2vh; color: #b9b0dc; font-weight: 600; }
+.wl-foot b { color: #fff; font-weight: 800; }
+.wl-foot i { font-style: normal; opacity: .4; }
+.wl-cta { margin-left: auto; padding: .9vh 1.4vw; border-radius: 99px; background: linear-gradient(140deg, #6b4cf0, #c2479f); color: #fff; }
+
+.wl-lock { height: 100vh; display: grid; place-content: center; text-align: center; gap: 2vh; padding: 6vw; }
+.wl-lock b { font-size: 6vh; font-weight: 800; }
+.wl-lock p { margin: 0; color: #b9b0dc; font-size: 2.2vh; max-width: 40em; }
+@media (prefers-reduced-motion: reduce) { .wl-glow, .wl-dot, .wl-in, .wl-row.fresh { animation: none; } }

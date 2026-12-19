@@ -451,6 +451,8 @@ const Clock = {
     for (let k = i; k < n; k++) STORY.phases[k].cues.forEach((c, j) => { u['feed/' + STORY.phases[k].id + '_' + j] = null; });
     const from = Clock.startOf(s, i); ((STORY.bebbit && STORY.bebbit.chatter) || []).forEach((c, j) => { if (c.at >= from) u['chatter/' + j] = null; });
     u.clock = { i, startedAt: Date.now(), len: Clock.mins(s, i) * 60000 / Clock.speed(s), paused: false, pausedAt: 0 };
+    /* a big beat: every phone in the room flashes and buzzes at once (Pulse, below) */
+    if (STORY.phases[i].pulse) u.pulse = Object.assign({ at: Date.now(), phase: STORY.phases[i].id }, STORY.phases[i].pulse);
     Clock.log(u, 'clock', 'Phase started: ' + STORY.phases[i].name);
     DB.update(u);
   },
@@ -808,10 +810,77 @@ const Eggs = {
   }
 };
 
+/* ---------- the room-wide buzz (Dec 19) ----------
+   At the night's big beats (story.js: a phase's `pulse`), or when the host presses "Buzz every phone",
+   state.pulse = { at, title, text } is written once. Every phone shows a full-screen flash with the words,
+   plays a short sound and (Android only: iPhones don't let web pages vibrate) buzzes, all at the same moment.
+   A phone plays each pulse once (remembered per tab), and only if it's fresh, so opening a page later never
+   replays an old one. Sound needs one earlier tap on the page, which every player has made by then. */
+const Pulse = (() => {
+  let ac = null, last = null, el = null;
+  const unlock = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { } };
+  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, unlock, { passive: true }));
+  const seen = () => { try { return Number(sessionStorage.getItem('vh:pulse') || 0); } catch (e) { return 0; } };
+  const mark = at => { try { sessionStorage.setItem('vh:pulse', String(at)); } catch (e) { } };
+  function sound() {
+    if (!ac || ac.state !== 'running') return;
+    const t = ac.currentTime, tone = (type, f0, f1, vol, start, len) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+      o.frequency.setValueAtTime(f0, t + start); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + start + len * .7);
+      g.gain.setValueAtTime(.0001, t + start); g.gain.exponentialRampToValueAtTime(vol, t + start + .02); g.gain.exponentialRampToValueAtTime(.0001, t + start + len);
+      o.connect(g); g.connect(ac.destination); o.start(t + start); o.stop(t + start + len + .05);
+    };
+    tone('sine', 120, 40, .9, 0, 1.4);            /* a low boom */
+    tone('triangle', 988, 0, .22, .08, 2.4);      /* and a bell over it */
+    tone('triangle', 1480, 0, .08, .1, 1.8);
+  }
+  function style() {
+    if (document.getElementById('vh-pulse-css')) return;
+    const st = document.createElement('style'); st.id = 'vh-pulse-css';
+    st.textContent = `.vh-pulse{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:#050507;color:#f4ecd8;text-align:center;cursor:pointer;animation:vhpIn .18s ease-out}
+.vh-pulse::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,rgba(194,59,85,.95),rgba(142,22,48,.55) 38%,rgba(5,5,7,0) 72%);animation:vhpBeat .9s ease-in-out 3}
+.vh-pulse>div{position:relative;max-width:520px}
+.vh-pulse small{display:block;margin-bottom:14px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.4em;text-transform:uppercase;color:#e7c87d}
+.vh-pulse b{display:block;font:400 clamp(34px,10vw,64px)/1.05 'Bodoni Moda','Playfair Display',Georgia,serif;letter-spacing:-.01em;text-wrap:balance}
+.vh-pulse p{margin:16px 0 0;font:italic 400 clamp(17px,4.6vw,22px)/1.4 'Instrument Serif',Georgia,serif;color:#e9dfc9}
+.vh-pulse i{display:block;margin-top:34px;font:500 11px/1 system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;font-style:normal;color:rgba(244,236,216,.5)}
+.vh-pulse.out{opacity:0;transition:opacity .5s}
+@keyframes vhpIn{from{opacity:0}to{opacity:1}}
+@keyframes vhpBeat{0%,100%{opacity:.15}45%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.vh-pulse::before{animation:none;opacity:.7}}`;
+    document.head.appendChild(st);
+  }
+  function close() { if (!el) return; const x = el; el = null; x.classList.add('out'); setTimeout(() => x.remove(), 500); }
+  /** show one pulse on this phone now */
+  function play(p) {
+    style(); if (el) el.remove();
+    el = document.createElement('div'); el.className = 'vh-pulse'; el.setAttribute('role', 'alert');
+    el.innerHTML = `<div><small>${esc(CONFIG.TITLE)}</small><b>${esc(p.title || 'Look up.')}</b>${p.text ? `<p>${esc(p.text)}</p>` : ''}<i>Tap to close</i></div>`;
+    el.addEventListener('click', close);
+    document.body.appendChild(el);
+    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 700]); } catch (e) { }
+    sound();
+    clearTimeout(play.t); play.t = setTimeout(close, 7000);
+  }
+  /** the host: buzz every phone in the room */
+  function send(title, text) { return DB.update({ pulse: { at: Date.now(), title: title || 'Look up.', text: text || '' } }); }
+  /** phones: play each new pulse once. Fresh = within 90 seconds (phone clocks drift a little). */
+  function watch() {
+    DB.on(s => {
+      const p = s && s.pulse; if (!p || !p.at || p.at === last) return; last = p.at;
+      if (p.at <= seen() || Math.abs(Date.now() - p.at) > 90000) return;
+      mark(p.at); play(p);
+    });
+  }
+  return { play, send, watch, unlock };
+})();
+
 /* ---------- preview sandbox (Dec 19) ----------
    A preview code word (STORY.demo, for Jacob's bosses) runs the page on the local database under its own name,
-   on that phone only (boot.js sets window.VH_DEMO). Its night is already running at Act I, so the shops, bank and
-   games all work; nothing reaches the live game and nobody else ever sees it. A small ribbon says so. */
+   on that phone only (boot.js sets window.VH_DEMO to the list of preview views). Its night is already running at
+   Act I, so the shops, bank and games all work; nothing reaches the live game and nobody else ever sees it.
+   The ribbon at the bottom says so, and switches between the three views (guest, FBI, heist crew), which all
+   share the one sandbox night: post on Bebbit as the guest, then see it as the FBI. */
 if (window.VH_DEMO) {
   try {
     const s = DB.fresh();
@@ -822,11 +891,29 @@ if (window.VH_DEMO) {
       });
     }
   } catch (e) { console.warn('[preview]', e); }
+  const views = Array.isArray(window.VH_DEMO) ? window.VH_DEMO : [];
+  const curId = () => { const w = Who.now(); return w && w.id; };
+  function sheet() {
+    if (document.getElementById('vh-preview-sheet')) return;
+    const d = document.createElement('div'); d.id = 'vh-preview-sheet';
+    d.style.cssText = 'position:fixed;inset:0;z-index:10001;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,5,8,.55)';
+    d.innerHTML = `<div style="width:min(440px,100%);margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:18px 16px 12px;border-radius:18px;background:#fff;color:#1d1a24;font:15px/1.4 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+      <b style="display:block;font-size:17px">Switch view</b><span style="display:block;margin:2px 0 12px;color:#6a6473;font-size:13px">Same night, seen by a different player. Each view has its own short tour.</span>
+      ${views.map(v => `<button type="button" data-pv="${esc(v.code)}" style="display:flex;width:100%;align-items:center;gap:12px;margin:0 0 8px;padding:12px 14px;border:1.5px solid ${v.id === curId() ? '#8e1630' : '#e4e0ea'};border-radius:12px;background:${v.id === curId() ? '#fbf1f3' : '#fff'};color:inherit;font:inherit;text-align:left;cursor:pointer"><span style="flex:1"><b style="display:block">${esc(v.label)}${v.id === curId() ? ' · now' : ''}</b><span style="color:#6a6473;font-size:13px">${esc(v.world)}${G.byId(v.id) ? ' · as ' + esc(G.byId(v.id).name) : ''}</span></span><span aria-hidden="true" style="color:#8e1630">›</span></button>`).join('')}
+      <button type="button" data-pv-close style="width:100%;margin-top:2px;padding:10px;border:0;background:none;color:#6a6473;font:inherit;cursor:pointer">Close</button></div>`;
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-pv]');
+      if (b) { if (views.find(v => v.code === b.dataset.pv && v.id === curId())) return d.remove(); if (typeof Boot !== 'undefined' && Boot.remember) Boot.remember('player', b.dataset.pv); else { sessionStorage.setItem('vh:code', normCode(b.dataset.pv)); try { localStorage.setItem('vh:last', normCode(b.dataset.pv)); } catch (x) { } } location.href = (window.ROOT || '') + 'app.html'; return; }
+      if (e.target === d || e.target.closest('[data-pv-close]')) d.remove();
+    });
+    document.body.appendChild(d);
+  }
   const ribbon = () => {
     if (document.getElementById('vh-preview')) return;
-    const r = document.createElement('div'); r.id = 'vh-preview';
-    r.textContent = 'Preview · only on this phone · nothing is saved to the real game';
-    r.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;padding:5px 12px;border-radius:999px;background:rgba(142,22,48,.92);color:#fff;font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+    const r = document.createElement(views.length > 1 ? 'button' : 'div'); r.id = 'vh-preview';
+    r.innerHTML = 'Preview · nothing is saved' + (views.length > 1 ? ' · <u style="text-underline-offset:2px">Switch view</u> ⇄' : '');
+    r.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;padding:7px 14px;border:0;border-radius:999px;background:rgba(142,22,48,.94);color:#fff;font:600 12px/1.3 system-ui,sans-serif;letter-spacing:.03em;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,.35);' + (views.length > 1 ? 'cursor:pointer' : 'pointer-events:none');
+    if (views.length > 1) r.addEventListener('click', sheet);
     document.body.appendChild(r);
   };
   if (document.body) ribbon(); else document.addEventListener('DOMContentLoaded', ribbon);

@@ -78,12 +78,12 @@
 
   /* Dec 19: a preview code word (STORY.demo) runs this page in a sandbox: the local database under its own name,
      on this phone only. Nothing is sent to the live game, so a preview player is never seen and never counted. */
-  function sandbox() { window.VH_DEMO = true; if (typeof CONFIG !== 'undefined') { CONFIG.BACKEND = 'local'; CONFIG.GAME_ID = 'vh-preview'; } }
+  function sandbox(views) { window.VH_DEMO = views && views.length ? views : true; if (typeof CONFIG !== 'undefined') { CONFIG.BACKEND = 'local'; CONFIG.GAME_ID = 'vh-preview'; } }
   async function story() {
     if (plain) {
       for (const f of ['story', 'evidence', 'reveal', 'dossiers'].filter(f => f === 'story' || need.includes(f))) await load(base + 'dev/settings/' + f + '.js');
       const cur = norm(current()), d = cur && (STORY.demo || []).find(x => norm(x.code) === cur);
-      if (d) { const c = STORY.characters.find(x => x.id === d.as); if (c) { c.code = d.code; sandbox(); } }
+      if (d) { const c = STORY.characters.find(x => x.id === d.as); if (c) { c.code = d.code; sandbox(STORY.demo.map(v => ({ code: v.code, label: v.label, world: v.world, id: v.as }))); } }
       return;
     }
     if (!window.crypto || !crypto.subtle) { await load(ver(base + 'settings/public.js')); return; }
@@ -92,7 +92,7 @@
     if (as) { const r = await entry(as).catch(() => null); if (r) remember(r.kind, as); }
     let e = current() ? await entry(current()).catch(() => null) : null;
     if (!e) { await load(ver(base + 'settings/public.js')); return; }
-    if (e.demo) sandbox();
+    if (e.demo) sandbox(e.views);
     await load(lockedUrl(e.bundle));
     let text;
     try { text = await open(await aes(e.key), L()[e.bundle]); }
