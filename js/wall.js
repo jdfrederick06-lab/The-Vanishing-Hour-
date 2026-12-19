@@ -9,7 +9,7 @@
 (function () {
   const root = $('#root');
   const host = Session.host() || Session.lastHost();
-  if (!host) { root.innerHTML = `<div class="wl-lock"><b>bebbit</b><p>The Bebbit wall opens from the host terminal (Tonight &gt; Bebbit wall), on a computer where a host is signed in.</p></div>`; return; }
+  if (!host) { root.innerHTML = `<div class="wl-lock"><b>bebbit</b><p>The Bebbit wall opens from the host console (Now &gt; Quick actions &gt; Bebbit wall), on a computer where a host is signed in.</p></div>`; return; }
 
   const ROTATE = 9000, B = Bebbit;
   let featIdx = 0, featId = null, lastAt = 0, seenIds = null;

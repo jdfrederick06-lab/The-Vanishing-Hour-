@@ -7,7 +7,7 @@
 (function () {
   const host = Session.host() || Session.lastHost();
   const root = $('#root');
-  if (!host) { root.innerHTML = `<div class="bs-lock"><b>${esc(CONFIG.TITLE)}</b><p>The big screen opens from the host terminal (Vote tab).</p></div>`; return; }
+  if (!host) { root.innerHTML = `<div class="bs-lock"><b>${esc(CONFIG.TITLE)}</b><p>The big screen opens from the host console (Now &gt; Quick actions &gt; Big screen).</p></div>`; return; }
 
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const hourglass = '<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M8 3h24M8 49h24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M11 5c0 11 7 15 9 21-2 6-9 10-9 21h18c0-11-7-15-9-21 2-6 9-10 9-21z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15 43c1-5 4-7 5-9 1 2 4 4 5 9z" fill="currentColor"/></svg>';

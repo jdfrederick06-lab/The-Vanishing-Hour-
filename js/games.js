@@ -343,7 +343,7 @@ const Games = (() => {
       if (steps.length < 3) { msg = `Set. Now turn ${DIRS[steps.length] === 'L' ? 'left' : 'right'}.`; return draw(); }
       if (steps.every((n, i) => n === combo[i])) {
         const u = { ['feed/' + uid('g')]: { to: ['g:crew'], title: 'The vault', text: 'Door open. The vault is open.', at: now(), kind: 'msg' } };
-        if (M(s, 'camera').failed) Clock.log(u, 'game', 'The cameras were still live when the vault opened: the vault camera has footage of the crew (host terminal > Games > Release footage).');
+        if (M(s, 'camera').failed) Clock.log(u, 'game', 'The cameras were still live when the vault opened: the vault camera has footage of the crew (host console > Worlds > Games > Release footage).');
         Clock.log(u, 'game', 'The vault was opened.');
         solve('vault', me, u); ctx.good(); steps = []; return draw();
       }

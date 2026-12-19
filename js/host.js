@@ -15,8 +15,9 @@
   /* "Stay signed in on this computer" (Dec 13): a fresh page (like the hourly casting check) opens straight
      into the terminal. Only on a computer where the host ticked the box; "Sign out" forgets it. */
   if (!ME) { try { const k = localStorage.getItem('vh:keephost'); if (k && G.hostByCode(k)) { Session.signIn(k); ME = Session.host(); } } catch (e) { } }
-  let tab = 'tonight', filter = 'all', pq = '';
+  let tab = 'now', filter = 'all', pq = '';
   const root = $('#root');
+  document.body.classList.add('acon');   /* the console look (css/console.css), the sign-in screen included */
   const mark = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L28 15 L15 28 L2 15 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15 8 L22 15 L15 22 L8 15 Z" fill="currentColor"/></svg>';
   const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ICON = {
@@ -38,7 +39,7 @@
   function login() {
     root.innerHTML = `<div class="ht-login"><div class="ht-grid" aria-hidden="true"></div><div class="ht-scan" aria-hidden="true"></div>
       <form class="ht-lcard" id="hl" autocomplete="off">
-        <div class="ht-lbrand">${mark}<div><b>Host terminal</b><small>${esc(CONFIG.TITLE)} · ${esc(CONFIG.EVENT)} · ${esc(CONFIG.SEASON)}</small></div></div>
+        <div class="ht-lbrand">${mark}<div><b>Ashgrove Console</b><small>${esc(CONFIG.TITLE)} · ${esc(CONFIG.EVENT)} · ${esc(CONFIG.SEASON)}</small></div></div>
         <div class="ht-boot mono" aria-hidden="true">
           <div style="--d:.2s"><span>story</span>${STORY.characters.length ? `${STORY.characters.length} players · ${STORY.phases.length} phases · ${STORY.clues.length} clues` : 'locked · opens with a host code'}</div>
           <div style="--d:.5s"><span>worlds</span>FBI Headquarters · Bebbit · Omnizon</div>
@@ -79,27 +80,207 @@
   const panel = (title, aside, body, cls) => `<section class="card ${cls || ''}"><div class="card-h"><span>${title}</span>${aside ? `<span class="card-a">${aside}</span>` : ''}</div>${body}</section>`;
 
 
-  /* ---------- the layout (Dec 19 redesign) ----------
-     Twelve sections live in five areas, by the job they're for. On a computer the rail shows every section under
-     its area (one click to anything, keys 1–9). On a phone the bottom bar shows the five areas and a row of chips
-     under the top bar switches between that area's sections. A co-host only sees the areas their job needs. */
-  const AREAS = [['run', 'Run the night', ['tonight', 'watch', 'messages']], ['players', 'Players', ['people', 'rsvps']], ['worlds', 'Worlds', ['fbi', 'bebbit', 'nightwire', 'games']], ['finale', 'Finale', ['vote']], ['system', 'System', ['health', 'setup']]];
-  const AICON = { run: ICON.tonight, players: ICON.people, worlds: I('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/>'), finale: ICON.vote, system: ICON.setup };
-  const SHORT = { run: 'Night', players: 'Players', worlds: 'Worlds', finale: 'Finale', system: 'System' };
-  const lastTab = {};
-  const areas = () => { const ok = new Map(tabList()); return AREAS.map(([id, label, ts]) => [id, label, ts.filter(t => ok.has(t)).map(t => [t, ok.get(t)])]).filter(a => a[2].length); };
-  const areaOf = t => (areas().find(a => a[2].some(x => x[0] === t)) || [])[0];
-  const flat = () => areas().flatMap(a => a[2].map(x => x[0]));
-  /* the chips under the top bar (phones): this area's sections */
-  function subnav() {
-    const a = areas().find(x => x[0] === areaOf(tab)); if (!a || a[2].length < 2) return '';
-    return a[2].map(([t, l]) => `<button data-tab="${t}" aria-current="${tab === t}">${l}</button>`).join('');
+  /* ======================================================================
+     THE CONSOLE (Dec 19, Jacob: "a total redesign: easy to navigate, as high quality as the other apps")
+     Five places, each answering one question, plus Setup:
+       Now        what's happening, what's next, what needs me
+       People     everyone at the gala (tap a card for their full panel), and the guest list
+       Messages   notes from players, sending now or later, everything sent
+       Worlds     Bebbit, FBI, Omnizon and the games, with the host's powers on each
+       Finale     the vote, the arrest and the reveal
+     The show bar (part of the night, countdown, Pause / +5 / Next) stays on top everywhere.
+     On a phone the places sit in a bottom bar, and the gold button opens search (the command bar).
+     ====================================================================== */
+  const TICON = { cmd: I('<path d="M5 7l5 5-5 5M12.5 18H19"/>'), pulse: I('<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'), undo: I('<path d="M9 6L4 11l5 5"/><path d="M4 11h10.5a5.5 5.5 0 010 11H11"/>') };
+  const CI = {
+    now: ICON.tonight, people: ICON.people, messages: ICON.messages, setup: ICON.setup, msg: ICON.messages, beb: ICON.bebbit, shield: ICON.fbi, game: ICON.games, sys: ICON.health,
+    worlds: I('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/>'),
+    finale: I('<path d="M6 4h12v4a6 6 0 01-12 0zM9 20h6M12 14v6"/>'),
+    search: I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'),
+    eye: I('<path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.6C4.4 7.9 2.8 10 2 12c1 2.5 5 7 10 7 1.8 0 3.5-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+    pause: I('<path d="M9 5v14M15 5v14"/>'), play: I('<path d="M7 4.5l12 7.5-12 7.5z"/>'), next: I('<path d="M6 5l8 7-8 7M18 5v14"/>'), plus: I('<path d="M12 5v14M5 12h14"/>'),
+    tv: I('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/>'), bolt: I('<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'),
+    clock: I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'), money: I('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>'),
+    note: I('<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>'), warn: I('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>'), info: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.5"/>'),
+    chat: I('<path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/>'), ev: I('<circle cx="10.5" cy="10.5" r="5.5"/><path d="M20 20l-5.5-5.5"/>'), check: I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')
+  };
+  const MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L22 12 L12 22 L2 12 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7 L17 12 L12 17 L7 12 Z" fill="currentColor"/></svg>';
+
+  /* ---------- where things live ---------- */
+  const sub = { people: 'all', worlds: null, setup: null };
+  function places() {
+    const main = ME.role === 'main', sc = scope();
+    const worlds = [['bebbit', 'Bebbit', main], ['fbi', 'FBI', !sc || sc.includes('fbi')], ['nightwire', 'Omnizon', !sc || sc.includes('crew')], ['games', 'Games', true]].filter(x => x[2]).map(x => [x[0], x[1]]);
+    return [['now', 'Now', []], ['people', sc ? 'My team' : 'People', main ? [['all', 'Everyone'], ['guests', 'Guest list']] : []], ['messages', 'Messages', []], ['worlds', 'Worlds', worlds]].concat(main ? [['finale', 'Finale', []]] : []);
   }
-  /* the tools at the right of the top bar: on screen whatever section you're in */
-  const TICON = { cmd: I('<path d="M5 7l5 5-5 5M12.5 18H19"/>'), pulse: I('<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'), qmsg: ICON.messages, undo: I('<path d="M9 6L4 11l5 5"/><path d="M4 11h10.5a5.5 5.5 0 010 11H11"/>') };
-  function tools() {
-    const u = UNDO[UNDO.length - 1], b = (a, label, title, cls) => `<button class="btn ghost ht-ico ${cls || ''}" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}">${TICON[a]}<span>${label}</span></button>`;
-    return `<div class="ht-tools">${b('cmd', 'Command', 'Command bar: type what you want (Ctrl+K)', 't-cmd')}${b('qmsg', 'Message', 'Message phones (M)', 't-msg')}${ME.role === 'main' ? b('pulse', 'Buzz', 'Buzz every phone in the room', 't-pulse') : ''}${u ? b('undo', 'Undo', 'Undo: ' + u.label + ' (Ctrl+Z)', 't-undo') : ''}</div>`;
+  const setupSubs = () => ME.role === 'main' ? [['setup', 'The night'], ['health', 'Connections'], ['print', 'Printing']] : [['health', 'Connections']];
+  const subsOf = t => t === 'setup' ? setupSubs() : ((places().find(p => p[0] === t) || [])[2] || []);
+  const subOf = t => { const l = subsOf(t); if (!l.length) return ''; if (!l.some(x => x[0] === sub[t])) sub[t] = l[0][0]; return sub[t]; };
+  const order = () => places().map(p => p[0]).concat('setup');
+  /* the old section names (buttons inside panels, older links) still lead to the right place */
+  const ALIAS = { tonight: ['now'], watch: ['people', 'all'], rsvps: ['people', 'guests'], bebbit: ['worlds', 'bebbit'], fbi: ['worlds', 'fbi'], nightwire: ['worlds', 'nightwire'], games: ['worlds', 'games'], vote: ['finale'], health: ['setup', 'health'], print: ['setup', 'print'] };
+
+  /* ---------- the sidebar (computers) ---------- */
+  const openNotes = s => Object.entries(s.asks || {}).filter(([, n]) => n && !n.done && n.from && G.touches([n.from], scope()));
+  function side(s, r, now) {
+    const hot = needItems(s, r, now).filter(x => !x.calm).length, notes = openNotes(s).length, sick = healthIssues(s, now);
+    const here = cast().filter(c => !G.noshow(s, c.id)), on = here.filter(c => G.online(s, c.id, now)).length;
+    const badge = { now: hot ? `<em class="hot">${hot}</em>` : '', people: `<em class="num">${on}/${here.length}</em>`, messages: notes ? `<em class="hot">${notes}</em>` : '' };
+    return `<div class="ac-brand"><span class="ac-mark">${MARK}</span><div><b>Ashgrove Console</b><small>${esc(ME.label)}</small></div></div>
+      <nav class="ac-nav" aria-label="Places">${places().map(([p, l]) => `<button data-tab="${p}" aria-current="${tab === p}">${CI[p]}<span>${esc(l)}</span>${badge[p] || ''}</button>`).join('')}</nav>
+      <div class="ac-foot">
+        <button class="ac-search" data-act="cmd">${CI.search}<span>Search or do anything</span><kbd>Ctrl K</kbd></button>
+        <nav class="ac-nav ac-nav2"><button data-tab="setup" aria-current="${tab === 'setup'}">${CI.setup}<span>Setup</span>${sick ? `<em class="hot">${sick}</em>` : ''}</button><button data-act="privacy">${CI.eye}<span>Hide screen</span><kbd>P</kbd></button></nav>
+        <div class="ac-me"><span class="ac-av">${esc(initials(ME.label))}</span><div><b>${esc(ME.label)}</b><small>${scope() ? 'Sees ' + scope().map(g => esc(STORY.groups[g].name)).join(', ') : 'Sees everything'}</small></div><button class="ac-out" data-act="signout">Sign out</button></div>
+      </div>`;
+  }
+  /* ---------- the bottom bar (phones) ---------- */
+  function bottom(s, r, now) {
+    const hot = needItems(s, r, now).filter(x => !x.calm).length, notes = openNotes(s).length;
+    const badge = { now: hot, messages: notes };
+    return places().map(([p, l]) => `<button data-tab="${p}" aria-current="${tab === p}">${CI[p]}<span>${esc(l === 'My team' ? 'Team' : l)}</span>${badge[p] ? `<em>${badge[p]}</em>` : ''}</button>`).join('');
+  }
+
+  /* ---------- the show bar: always on top ---------- */
+  function show(s, r, now) {
+    const n = STORY.phases.length, main = ME.role === 'main', u = UNDO[UNDO.length - 1];
+    const here = cast().filter(c => !G.noshow(s, c.id)), signed = here.filter(c => G.signedIn(s, c.id)).length;
+    let label, name, count = '', small = '', ctl = '';
+    if (r.state === 'before') {
+      label = '<i class="ac-dot idle"></i>Standing by'; name = 'Ready when you are'; count = `${signed}<span>/${here.length}</span>`; small = 'players signed in';
+      if (main) ctl = `<button class="ac-btn gold" data-act="start-ask">${CI.play}Start the night</button>`;
+    } else if (r.state === 'over') { label = '<i class="ac-dot idle"></i>Finished'; name = 'That\'s the night'; }
+    else {
+      label = `<i class="ac-dot ${r.state}"></i>${r.state === 'paused' ? 'Paused' : 'Live'} · Part ${r.i + 1} of ${n}`; name = esc(r.phase.name);
+      count = mmss(Math.max(0, r.remainGameMs)); small = `left in this part · ${hmm(r.nightMin)} into the night`;
+      ctl = `<button class="ac-btn hide-sm" data-act="add5" title="Add 5 minutes (+)">${CI.plus}5 min</button>`
+        + (r.state === 'paused' ? `<button class="ac-btn gold" data-act="resume" title="Resume (Space)">${CI.play}Resume</button>` : `<button class="ac-btn" data-act="pause" title="Pause (Space)">${CI.pause}Pause</button>`)
+        + (main ? `<button class="ac-btn${r.state === 'paused' ? '' : ' gold'}" data-act="next" title="Next part (N)">${CI.next}Next part</button>` : '');
+    }
+    const hot = r.state === 'live' && r.remainGameMs < 60000;
+    return `<div class="ac-show-in ${r.state}">
+        <div class="ac-phase"><small>${label}${Clock.speed(s) > 1 ? ` <i class="ac-test">test ×${Clock.speed(s)}</i>` : ''}</small><b>${name}</b></div>
+        <div class="ac-count${hot ? ' hot' : ''}">${count ? `<b class="num">${count}</b><small>${small}</small>` : ''}</div>
+        <div class="ac-ctl">${ctl}</div>
+        <div class="ac-mini">${u ? `<button class="ac-ib" data-act="undo" title="Undo: ${esc(u.label)} (Ctrl+Z)" aria-label="Undo">${TICON.undo}</button>` : ''}<button class="ac-ib sm-only" data-act="cmd" aria-label="Search or do anything">${CI.search}</button><button class="ac-ib sm-only" data-tab="setup" aria-label="Setup">${CI.setup}</button><button class="ac-ib" data-act="privacy" title="Hide the screen (P)" aria-label="Hide the screen">${CI.eye}</button></div>
+      </div>${timeline(s, r)}`;
+  }
+  function timeline(s, r) {
+    const main = ME.role === 'main';
+    return `<div class="ac-tl">${STORY.phases.map((p, i) => {
+      const st = r.state === 'over' || i < r.i ? 'done' : i === r.i ? 'cur' : '', f = i === r.i && isLive(r) ? Math.min(1, r.frac) : st === 'done' ? 1 : 0;
+      return `<button class="ac-seg ${st}" style="flex:${Clock.mins(s, i)}" ${main ? `data-jump="${i}"` : 'disabled'} title="${esc(p.name)} · starts ${hmm(Clock.startOf(s, i))} · ${Clock.mins(s, i)} min${main ? ' · click to jump here' : ''}"><i style="width:${(f * 100).toFixed(1)}%"></i><span>${esc(p.short)}</span></button>`;
+    }).join('')}</div>`;
+  }
+
+  /* ---------- page headers (every place but Now) ---------- */
+  const SUBTITLE = {
+    'people:all': (s, now) => { const here = cast().filter(c => !G.noshow(s, c.id)); return `${here.filter(c => G.online(s, c.id, now)).length} of ${here.length} on their phones right now. Tap anyone for their phone, their night and every lever.`; },
+    'people:guests': () => 'Replies, casting and invitations. Nothing here is ever deleted.',
+    'people:': (s, now) => { const here = cast().filter(c => !G.noshow(s, c.id)); return `${here.filter(c => G.online(s, c.id, now)).length} of ${here.length} on their phones right now.`; },
+    'messages:': () => 'Notes from players, and everything you send to phones, now or later.',
+    'worlds:bebbit': () => 'The gala\'s social feed. You see every post, including removed ones and who really posted.',
+    'worlds:fbi': () => 'Every lookup, statement and clue the FBI has.',
+    'worlds:nightwire': () => 'Every wallet, purchase, bid and burner message.',
+    'worlds:games': () => 'The mini-games: open, close, solve or nudge them.',
+    'finale:': () => 'The vote, the arrest and the reveal, in order.',
+    'setup:setup': () => 'The clock, the length of each part, co-hosts and tools.',
+    'setup:health': () => 'Every phone\'s connection, errors phones report, and every host action.',
+    'setup:print': () => 'Printed evidence, posters, badges and the host books.'
+  };
+  function pageHead(s, now) {
+    const t = tab, sb = subOf(t), title = t === 'setup' ? 'Setup' : (places().find(p => p[0] === t) || [, t])[1], subs = subsOf(t);
+    const st = (SUBTITLE[t + ':' + sb] || SUBTITLE[t + ':'] || (() => ''))(s, now);
+    return `<div class="ac-ph"><h1>${esc(title)}</h1>${st ? `<p>${esc(st)}</p>` : ''}${subs.length > 1 ? `<div class="ac-chips" role="tablist">${subs.map(([v, l]) => `<button role="tab" data-sub="${t}:${v}" aria-selected="${sb === v}">${esc(l)}</button>`).join('')}</div>` : ''}</div>`;
+  }
+
+  /* ---------- Now ---------- */
+  const firstName = c => c.name.replace(/^Dr\.\s*/, '').split(' ')[0];
+  const chipFor = t => {
+    if (t === 'all') return '<span class="ac-chip"><i style="background:var(--gold)"></i>Everyone</span>';
+    if (t.startsWith('g:')) { const g = STORY.groups[t.slice(2)]; return `<span class="ac-chip"><i style="background:${g ? g.color : '#999'}"></i>${esc(g ? g.name : t)}</span>`; }
+    if (t.startsWith('door:')) return `<span class="ac-chip">${esc(Names.world(t.slice(5)))}</span>`;
+    const c = G.byId(t); return c ? `<span class="ac-chip"><i style="background:${gcol(c.group)}"></i>${esc(firstName(c))}</span>` : '';
+  };
+  function heroBefore(s, now) {
+    const here = cast().filter(c => !G.noshow(s, c.id)), signed = here.filter(c => G.signedIn(s, c.id)).length, main = ME.role === 'main';
+    return `<section class="ac-card ac-hero"><small>Before the doors open</small><h2>${signed} of ${here.length} players are signed in</h2>
+      <div class="ac-bar"><i style="width:${here.length ? (signed / here.length * 100).toFixed(0) : 0}%"></i></div>
+      <p>When you start, the clock runs itself: parts change and cues reach phones on time. You can pause or add time whenever you need to.</p>
+      ${main ? `<button class="ac-btn gold big" data-act="start-ask">${CI.play}Start the night</button>` : '<p class="ac-quiet">The main host starts the night.</p>'}</section>`;
+  }
+  const heroOver = () => `<section class="ac-card ac-hero"><small>Finished</small><h2>That's the night.</h2><p>Every part has run. The vote, the arrest and the reveal are in Finale.</p>${ME.role === 'main' ? `<button class="ac-btn gold big" data-tab="finale">${CI.finale}Go to Finale</button>` : ''}</section>`;
+  function sayCard(s, p, label) {
+    if (!p) return '';
+    const todo = (p.todo || []).map((t, k) => { const id = p.id + '_' + k; return `<label class="ac-todo"><input type="checkbox" data-todo="${id}" ${s.todo && s.todo[id] ? 'checked' : ''}><span>${esc(t)}</span></label>`; }).join('');
+    return `<section class="ac-card ac-say"><small>${label}</small><q>${esc(p.say || p.note || '')}</q>${p.say && p.note ? `<p>${esc(p.note)}</p>` : ''}${todo ? `<div class="ac-todos"><span>Before you move on</span>${todo}</div>` : ''}</section>`;
+  }
+  function comingUp(s, r) {
+    if (r.state === 'over') return '';
+    const i = r.state === 'before' ? 0 : r.i, p = STORY.phases[i]; if (!p) return '';
+    const live = isLive(r), all = p.cues.map((c, j) => ({ c, j })).filter(x => G.touches(x.c.to, scope()));
+    const sentN = all.filter(x => s.feed && s.feed[cueId(p, x.j)]).length;
+    const up = all.filter(x => !(s.feed && s.feed[cueId(p, x.j)])).sort((a, b) => a.c.at - b.c.at);
+    const rows = up.slice(0, 6).map(({ c, j }, k) => {
+      const when = live ? `in ${mmss(Math.max(0, (c.at - r.elapsedMin) * 60000))}` : `+${c.at} min`;
+      const who = [].concat(c.to || []).map(chipFor).join('') + (c.post ? `<span class="ac-chip beb">${CI.beb}Bebbit post as ${esc(Bebbit.shown(Bebbit.who(c.post.by)))}</span>` : '');
+      const body = c.to ? `<b>${esc(c.title || '')}${c.title && !/[.!?]$/.test(c.title) ? '.' : ''}</b> ${esc(c.text || '')}` : `“${esc(c.post ? c.post.text : '')}”`;
+      return `<div class="ac-cue${k === 0 && live ? ' next' : ''}"><div class="ac-when num">${when}<small>at ${hmm(Clock.startOf(s, i) + c.at)}</small></div>
+        <div class="ac-cue-b"><div class="ac-who">${who}</div><p>${body}</p>${c.host ? `<p class="ac-hostnote">${CI.info}For you: ${esc(c.host)}</p>` : ''}</div>
+        ${live ? `<button class="ac-btn sm${k === 0 ? '' : ' ghost'}" data-cue="${i}:${j}">Send now</button>` : ''}</div>`;
+    });
+    const nx = STORY.phases[i + 1];
+    const then = live && nx ? `<div class="ac-then">${CI.next}<span>Then <b>${esc(nx.name)}</b> ${Clock.auto(s) ? 'starts by itself' : 'starts when you press Next'} in <b class="num">${mmss(Math.max(0, r.remainGameMs))}</b>.</span></div>` : '';
+    return `<section class="ac-card"><header class="ac-ch"><h2>${r.state === 'before' ? 'First cues' : 'Coming up'}</h2><span>${sentN} of ${all.length} sent · phones get these by themselves</span></header>
+      <div class="ac-cb">${rows.join('') || '<p class="ac-empty">Every cue in this part has gone out.</p>'}${up.length > 6 ? `<p class="ac-more">and ${up.length - 6} more in this part</p>` : ''}${then}</div></section>`;
+  }
+  const nf = { type: 'all' };
+  const FT = [['all', 'All'], ['bebbit', 'Bebbit'], ['money', 'Money'], ['fbi', 'FBI'], ['messages', 'Messages'], ['games', 'Games']];
+  const FIC = { messages: ['msg', 'var(--gold)'], bebbit: ['beb', 'var(--c-guest)'], money: ['money', 'var(--warn)'], chat: ['chat', 'var(--c-crew)'], fbi: ['shield', 'var(--c-fbi)'], games: ['game', 'var(--ok)'], evidence: ['ev', 'var(--c-blue)'], system: ['sys', 'var(--mute)'] };
+  function feedCard(s) {
+    const ids = new Set(cast().map(c => c.id));
+    let items = stream(s).filter(x => !scope() || x.who.some(id => ids.has(id)));
+    if (nf.type !== 'all') items = items.filter(x => x.type === nf.type);
+    return `<section class="ac-card"><header class="ac-ch"><h2>Happening now</h2><div class="ac-tabs">${FT.map(([k, l]) => `<button data-nf="${k}" aria-pressed="${nf.type === k}">${l}</button>`).join('')}</div></header>
+      <div class="ac-cb ac-feed">${items.slice(0, 14).map(x => { const [ic, colr] = FIC[x.type] || FIC.system; return `<div class="ac-ev"><time class="num">${esc(wallTime(x.at))}</time><span class="ac-k" style="--k:${colr}">${CI[ic] || CI.sys}</span><p>${esc(x.text)}</p></div>`; }).join('') || '<p class="ac-empty">Nothing yet. Everything players do shows up here as it happens.</p>'}</div></section>`;
+  }
+  function needsCard(s, r, now) {
+    const items = needItems(s, r, now), notes = openNotes(s).sort((a, b) => b[1].at - a[1].at), hot = items.filter(x => !x.calm).length + notes.length;
+    const rows = items.filter(x => !x.calm).map(x => `<div class="ac-need"><span class="ac-ni warn">${CI.warn}</span><div>${x.html}</div></div>`)
+      .concat(notes.slice(0, 3).map(([k, n]) => { const c = G.byId(n.from); return `<div class="ac-need"><span class="ac-ni blue">${CI.note}</span><div><b>Note from ${esc(c ? c.name : n.from)}</b><p>“${esc(String(n.text).slice(0, 160))}”</p><button class="btn small" data-msg="${esc(n.from)}">Reply</button> <button class="btn small ghost" data-asknote="${esc(k)}">Done</button></div></div>`; }))
+      .concat(notes.length > 3 ? [`<button class="ac-link" data-tab="messages">${notes.length - 3} more notes in Messages</button>`] : [])
+      .concat(items.filter(x => x.calm).map(x => `<div class="ac-need calm"><span class="ac-ni">${CI.info}</span><div>${x.html}</div></div>`));
+    return `<section class="ac-card ac-needs${hot ? ' hot' : ''}"><header class="ac-ch"><h2>Needs you</h2><span>${hot ? `<em class="ac-badge">${hot}</em>` : 'all clear'}</span></header>
+      <div class="ac-cb">${rows.join('') || `<div class="ac-clear">${CI.check}<span>Nothing needs you right now.</span></div>`}</div></section>`;
+  }
+  function roomCard(s, now) {
+    const here = cast().filter(c => !G.noshow(s, c.id)), on = here.filter(c => G.online(s, c.id, now)).length;
+    const groups = Object.entries(STORY.groups).filter(([g]) => !scope() || scope().includes(g));
+    return `<section class="ac-card"><header class="ac-ch"><h2>The room</h2><span>on their phones now</span></header><div class="ac-cb">
+      <div class="ac-room"><b class="num">${on}</b><span>of ${here.length} here</span></div><div class="ac-bar ok"><i style="width:${here.length ? (on / here.length * 100).toFixed(0) : 0}%"></i></div>
+      ${groups.map(([g, info]) => { const l = here.filter(c => c.group === g), o = l.filter(c => G.online(s, c.id, now)).length; return `<button class="ac-grp" data-tab="people" data-filter="${g}"><i style="background:${info.color}"></i><span>${esc(info.name)}</span><em class="num">${o}/${l.length}</em></button>`; }).join('')}</div></section>`;
+  }
+  function quickCard() {
+    const main = ME.role === 'main', q = (attr, ic, cls, b, sm) => `<button class="ac-qa ${cls}" ${attr}>${CI[ic]}<span><b>${b}</b><small>${sm}</small></span></button>`;
+    return `<section class="ac-card"><header class="ac-ch"><h2>Quick actions</h2></header><div class="ac-cb ac-quick">
+      ${main ? q('data-act="pulse"', 'bolt', 'buzz', 'Buzz every phone', 'Flash and buzz now') : ''}${q('data-act="qmsg"', 'msg', 'msg', 'Message', 'Anyone or a group')}
+      ${q('data-act="sched"', 'clock', 'later', 'Send later', 'At a set time')}${main ? q('data-act="wall"', 'beb', 'wall', 'Bebbit wall', 'For the projector') + q('data-act="bigscreen"', 'tv', 'big', 'Big screen', 'The vote and reveal') : ''}
+      ${q('data-act="cmd"', 'search', 'cmd', 'Anything else', 'Search, Ctrl K')}</div></section>`;
+  }
+
+  /* ---------- People: everyone as cards ---------- */
+  function peopleGrid(s, now) {
+    const q = pq.trim().toLowerCase(), all = stream(s);
+    const list = cast().filter(c => (filter === 'all' || c.group === filter) && (!q || [c.name, c.role, c.code, c.alias || ''].join(' ').toLowerCase().includes(q)));
+    const last = id => all.find(x => x.who.includes(id));
+    return `<div class="ac-people">${list.map(c => {
+      const o = G.online(s, c.id, now), p = G.signedIn(s, c.id), w = NW.walletOf(c), l = last(c.id), fz = w && NW.frozen(s, w), ns = G.noshow(s, c.id);
+      const flags = [c.key ? '<i class="key">Key</i>' : '', ns ? '<i>No-show</i>' : '', NW.isOut(s, c.id) ? '<i class="bad">Thrown out</i>' : '', fz ? '<i class="bad">Frozen</i>' : '', s.fbi && s.fbi.detained && s.fbi.detained[c.id] ? '<i class="bad">Detained</i>' : ''].join('');
+      return `<button class="ac-pc${W.id === c.id ? ' on' : ''}${ns ? ' gone' : ''}" data-watch="${c.id}" style="--g:${gcol(c.group)}">
+        <span class="ac-pc-top"><span class="ac-pav">${esc(initials(c.name))}<i class="${o ? 'on' : p ? 'off' : ''}"></i></span><span class="ac-pc-n"><b>${esc(c.name)}</b><small>${esc(c.role)}</small></span></span>
+        <span class="ac-pc-meta"><span class="ac-pc-g">${esc(STORY.groups[c.group].name)}</span>${w ? `<span class="num">${NW.money(NW.balance(s, w))}</span>` : ''}</span>
+        <span class="ac-pc-last">${l ? esc(l.text) : o ? 'On their phone' : p ? 'Signed in earlier' : 'Not signed in yet'}</span>${flags ? `<span class="ac-flags">${flags}</span>` : ''}</button>`;
+    }).join('') || '<p class="ac-empty">Nobody matches.</p>'}</div>`;
   }
 
   /* ---------- toasts: a short note after every action ---------- */
@@ -107,52 +288,6 @@
     const el = $('#toast'); if (!el) return;
     el.innerHTML = `<i></i>${esc(text)}`; el.className = 'ht-toast on ' + (kind || '');
     clearTimeout(toast.t); toast.t = setTimeout(() => { el.className = 'ht-toast ' + (kind || ''); }, 2400);
-  }
-
-  /* ---------- the left rail: five areas, every section under its area ---------- */
-  function rail(s, r, now) {
-    const nNeeds = needItems(s, r, now).filter(x => !x.calm).length;
-    const on = cast().filter(c => G.online(s, c.id, now)).length;
-    const badge = {
-      tonight: nNeeds ? `<em class="warn">${nNeeds}</em>` : '',
-      people: `<em>${on}</em>`,
-      bebbit: Bebbit.list(s).length ? `<em>${Bebbit.list(s).filter(p => !p.deleted).length}</em>` : '',
-      fbi: s.fbi ? `<em>${FBI.leftN(s)}</em>` : '',
-      messages: (() => { const n = Object.values(s.asks || {}).filter(x => x && !x.done && G.touches([x.from], scope())).length; return n ? `<em class="warn">${n}</em>` : ''; })(),
-      health: (() => { const n = healthIssues(s, now); return n ? `<em class="warn">${n}</em>` : ''; })()
-    };
-    const cur = areaOf(tab), order = flat();
-    const warnIn = ts => ts.reduce((n, [t]) => { const m = /class="warn">(\d+)</.exec(badge[t] || ''); return n + (m ? Number(m[1]) : 0); }, 0);
-    return `<div class="ht-brand">${mark}<div><b>Host terminal</b><small>${esc(ME.label)}</small></div></div>
-      <nav class="ht-nav" aria-label="Sections">${areas().map(([aid, al, ts]) => { const w = warnIn(ts); return `<div class="ht-area${cur === aid ? ' on' : ''}">
-        <button class="ht-area-b" data-area="${aid}" aria-current="${cur === aid}">${AICON[aid]}<span><i class="ht-al">${al}</i><i class="ht-as">${SHORT[aid]}</i></span>${w ? `<em class="warn">${w}</em>` : ''}</button>
-        <div class="ht-sub">${ts.map(([t, l]) => { const k = order.indexOf(t); return `<button data-tab="${t}" aria-current="${tab === t}">${ICON[t]}<span>${l}</span>${badge[t] || ''}${k < 9 ? `<kbd>${k + 1}</kbd>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}</nav>
-      <div class="ht-rail-foot"><p class="ht-copy">${esc(COPYRIGHT)}</p>
-        <button class="ht-keyhint" data-act="cmd"><kbd>Ctrl K</kbd> Command bar</button>
-        <button class="ht-keyhint" data-act="privacy"><kbd>P</kbd> Hide screen</button>
-        <button class="ht-keyhint" data-act="keys"><kbd>?</kbd> Keyboard shortcuts</button>
-        <div class="ht-me"><span class="ht-av">${esc(initials(ME.label))}</span><div><b>${esc(ME.label)}</b><small>${scope() ? 'Sees: ' + scope().map(g => esc(STORY.groups[g].name)).join(', ') : 'Sees everything'}</small></div></div>
-        <button class="btn small ghost" data-act="signout">Sign out</button>
-      </div>`;
-  }
-
-  /* ---------- the status bar (always on screen) ---------- */
-  function top(s, r, now) {
-    const n = STORY.phases.length, live = isLive(r);
-    const pill = r.state === 'live' ? '<span class="pill live"><i></i>Live</span>' : r.state === 'paused' ? '<span class="pill paused"><i></i>Paused</span>' : r.state === 'over' ? '<span class="pill">Finished</span>' : '<span class="pill idle"><i></i>Standing by</span>';
-    const players = cast().filter(c => !G.noshow(s, c.id)), on = players.filter(c => G.online(s, c.id, now)).length;
-    const btn = r.state === 'live' ? '<button class="btn primary ht-go" data-act="pause">Pause <kbd>Space</kbd></button>'
-      : r.state === 'paused' ? '<button class="btn primary ht-go pulse" data-act="resume">Resume <kbd>Space</kbd></button>'
-      : r.state === 'before' && ME.role === 'main' ? '<button class="btn primary ht-go" data-act="start">Start the night <kbd>Space</kbd></button>' : '';
-    return `<div class="ht-bar-in">
-      <div class="ht-clock"><b class="mono">${esc(clockNow())}</b><small>local time</small></div>
-      <div class="ht-stat">${pill}</div>
-      <div class="ht-stat wide"><small>Phase</small><b>${live ? `<span class="mono dim">${String(r.i + 1).padStart(2, '0')}/${n}</span> ${esc(r.phase.name)}` : r.state === 'over' ? 'All phases done' : 'Not started'}</b></div>
-      <div class="ht-stat"><small>Time left</small><b class="mono ${live && r.remainGameMs < 60000 ? 'hot' : ''}">${live ? mmss(r.remainGameMs) : '--:--'}</b></div>
-      <div class="ht-stat"><small>Into the night</small><b class="mono">${live ? hmm(r.nightMin) : '0:00'}</b></div>
-      <div class="ht-stat"><small>Connected</small><b class="mono">${on}<span class="dim">/${players.length}</span></b></div>
-      ${Clock.speed(s) > 1 ? `<span class="pill paused" title="Test speed is on. Turn it off in Setup.">Test ×${Clock.speed(s)}</span>` : ''}
-      <div class="ht-bar-acts"><button class="btn ghost ht-hide" data-act="privacy" title="Hide the screen (P)" aria-label="Hide the screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.6C4.4 7.9 2.8 10 2 12c1 2.5 5 7 10 7 1.8 0 3.5-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>${tools()}${btn}</div></div>`;
   }
 
   /* ---------- Tonight ---------- */
@@ -430,7 +565,7 @@
         ${hb.photo ? `<div class="row"><img src="${esc(hb.photo)}" alt="Photo to post" style="width:120px;border-radius:10px"><button type="button" class="btn small" data-act="bunphoto">Remove photo</button></div>` : ''}
         <div class="row" style="flex-wrap:wrap"><label class="btn small">Add photo<input type="file" accept="image/*" id="bph" class="hide"></label><button class="btn primary" type="submit">Post now</button><span class="err" role="alert">${esc(hb.err)}</span></div>
       </form>
-      <p class="mute" style="font-size:12px;margin-top:10px">Timed posts (like the archive photo) are set in story.js and appear in Tonight's cue queue.</p>`);
+      <p class="mute" style="font-size:12px;margin-top:10px">Timed posts (like the archive photo) are set in story.js and appear in Now, under Coming up.</p>`);
   }
   function bebStats(s) {
     const ps = Bebbit.list(s), pw = STORY.bebbit.powers || {};
@@ -739,7 +874,7 @@ ${sign}` };
     const cast = Handlers.cast(s), on = Handlers.merged(s), main = ME.role === 'main';
     const rows = Object.keys(COH).map(role => {
       const r = cast[role], ch = cohostCh(role); if (!ch) return '';
-      const pf = profOf(s, ch), st = !r ? 'Not cast yet (RSVPs > Character > Co-hosts)' : pf.declined ? 'Declined' : pf.accepted ? (pf.book ? 'Accepted · read their book' : 'Accepted · hasn\'t opened their book') : pf.opened ? 'Opened the invitation' : (r.invite && r.invite.sent) ? 'Invitation emailed' : 'Cast, not emailed yet';
+      const pf = profOf(s, ch), st = !r ? 'Not cast yet (People > Guest list)' : pf.declined ? 'Declined' : pf.accepted ? (pf.book ? 'Accepted · read their book' : 'Accepted · hasn\'t opened their book') : pf.opened ? 'Opened the invitation' : (r.invite && r.invite.sent) ? 'Invitation emailed' : 'Cast, not emailed yet';
       const h = STORY.hosts.find(x => x.role === role) || {};
       return `<div class="sys"><div style="flex:1;min-width:0"><b>${esc(COH[role])}${r ? ' · ' + esc(`${r.first || ''} ${r.last || ''}`.trim()) : ''}</b><small>${esc(st)} · looks after ${esc((h.groups || []).map(g => STORY.groups[g].name).join(', '))}</small></div><span class="mono code">${esc(ch.code)}</span></div>`;
     }).join('');
@@ -853,19 +988,21 @@ ${sign}` };
   /* ---------- keyboard shortcuts sheet ---------- */  function keysSheet() {
     const k = (keys, what) => `<div><span>${keys.map(x => `<kbd>${x}</kbd>`).join(' ')}</span><span>${what}</span></div>`;
     return `<div class="ht-keys-card" role="dialog" aria-label="Keyboard shortcuts"><div class="card-h"><span>Keyboard shortcuts</span><button class="btn small ghost" data-act="keys">Close <kbd>Esc</kbd></button></div>
-      <div class="ht-keys-grid">${k(['Space'], 'Pause / resume (or start the night)')}${k(['+'], 'Add 5 minutes to this phase')}${k(['−'], 'Take away 1 minute')}${k(['N'], 'Next phase')}${k(['B'], 'Back one phase')}${k(['M'], 'Type a quick message')}${k(['/'], 'Search the cast')}${k(['Ctrl', 'K'], 'Command bar: type what you want')}${k(['Ctrl', 'Z'], 'Undo your last change')}${k(['1', '…', '9'], 'Switch section')}${k(['Ctrl', 'Enter'], 'Send a message')}${k(['P'], 'Hide the screen (privacy blur)')}${k(['Esc'], 'Leave a text box')}${k(['?'], 'Show this sheet')}</div>
+      <div class="ht-keys-grid">${k(['Space'], 'Pause / resume (or start the night)')}${k(['+'], 'Add 5 minutes to this phase')}${k(['−'], 'Take away 1 minute')}${k(['N'], 'Next phase')}${k(['B'], 'Back one phase')}${k(['M'], 'Type a quick message')}${k(['/'], 'Search the cast')}${k(['Ctrl', 'K'], 'Command bar: type what you want')}${k(['Ctrl', 'Z'], 'Undo your last change')}${k(['1', '…', '6'], 'Now, People, Messages, Worlds, Finale, Setup')}${k(['Ctrl', 'Enter'], 'Send a message')}${k(['P'], 'Hide the screen (privacy blur)')}${k(['Esc'], 'Leave a text box')}${k(['?'], 'Show this sheet')}</div>
       <p class="mute" style="font-size:12px;margin-top:12px">Shortcuts never fire while you're typing in a box. Next and Back always ask first.</p></div>`;
   }
 
   /* ---------- page ---------- */
   function shell() {
-    root.innerHTML = `<div class="ht" id="ht"><aside class="ht-rail" id="rail"></aside><div class="ht-body"><header class="ht-bar" id="top"></header><nav class="ht-subnav" id="subnav" aria-label="This area"></nav><main class="h-wrap" id="wrap"></main></div></div><div class="ht-toast" id="toast" role="status" aria-live="polite"></div><button class="ht-fab" data-act="cmd" aria-label="Command bar: type what you want">${TICON.cmd}</button><div class="ht-keys" id="keys" hidden></div>
+    root.innerHTML = `<div class="ac-app"><aside class="ac-side" id="side"></aside><div class="ac-main"><header class="ac-show" id="show"></header><main class="ac-wrap" id="wrap"></main></div></div>
+      <nav class="ac-bottom" id="bottom" aria-label="Places"></nav><button class="ac-fab" data-act="cmd" aria-label="Search or do anything">${CI.search}</button>
+      <div class="ht-toast" id="toast" role="status" aria-live="polite"></div><div class="ht-keys" id="keys" hidden></div>
       <aside class="wd" id="wd" hidden aria-label="Watching a player"><div id="wdh"></div><div class="wd-cols"><div class="wd-phone"><div class="wd-frame"><iframe id="wdf" title="Live view of their phone"></iframe><div class="wd-shield"></div></div><button class="btn small wd-lock" data-act="wlock"></button><small class="wd-note">Locked: you're only watching. Take control to tap around their phone as them (anything you do really happens).</small></div><div class="wd-side" id="wds"></div></div></aside>
-      <div class="ht-privacy" id="privacy" hidden><button data-act="privacy" aria-label="Show the screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.6C4.4 7.9 2.8 10 2 12c1 2.5 5 7 10 7 1.8 0 3.5-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><b>Screen hidden</b><small>Press <kbd>P</kbd> or click to show it again</small></button></div>`;
+      <div class="ht-privacy" id="privacy" hidden><button data-act="privacy" aria-label="Show the screen">${CI.eye}<b>Screen hidden</b><small>Press <kbd>P</kbd> or click to show it again</small></button></div>`;
     setPrivate(sessionStorage.getItem('vh:private') === '1');
     render();
   }
-  /* privacy: blur the whole terminal when someone walks behind you. The clock keeps running underneath. */
+  /* privacy: blur the whole console when someone walks behind you. The clock keeps running underneath. */
   function setPrivate(on) {
     document.body.classList.toggle('ht-private', on);
     const p = $('#privacy'); if (p) p.hidden = !on;
@@ -881,43 +1018,62 @@ ${sign}` };
   const col = (id, extra) => `<div id="${id}" class="col"${extra || ''}></div>`;
   /* leave a section alone while someone is typing in it */
   const keep = id => { const el = $('#' + id), a = document.activeElement; return !!(el && a && el.contains(a) && a.matches('input, textarea, select')); };
+  /* each place's columns; the ids (p0–p3) are the ones the section code has always filled */
+  function layout(t, sb) {
+    const two = (a, b) => `<div class="ac-grid even"><div class="ac-col">${a}</div><div class="ac-col">${b}</div></div>`, ph = '<div id="ph"></div>';
+    if (t === 'now') return `<div class="ac-grid ac-gnow"><div class="ac-col">${col('n1')}</div><div class="ac-col ac-aside">${col('n2')}${col('n3')}</div></div>`;
+    if (t === 'people') return ph + (sb === 'guests' ? col('p1') + col('p2') : col('p0') + col('p1'));
+    if (t === 'messages') return ph + two(col('p2'), col('p1') + col('p3'));
+    if (t === 'worlds' && sb === 'bebbit') return ph + two(col('p1') + col('p3'), col('p2'));
+    if (t === 'worlds' && sb === 'games') return ph + col('p1');
+    if (t === 'setup' && sb === 'print') return ph + col('p1');
+    return ph + two(col('p1'), col('p2'));
+  }
   let lastPhase = null;
   function render() {
     if (!ME || !$('#wrap') || holding) return;
     const s = DB.get(), now = Date.now(), r = Clock.read(s, now);
     if (lastPhase !== null && lastPhase !== r.i) { setTimeout(() => pulse('flash', 1700), 0); if (r.phase) toast('Now: ' + r.phase.name, 'gold'); }
     lastPhase = r.i;
-    { const nv = $('.ht-nav'), sl = nv ? nv.scrollLeft : 0; if (patch($('#rail'), rail(s, r, now)) && sl) { const n2 = $('.ht-nav'); if (n2) n2.scrollLeft = sl; } }
-    patch($('#top'), top(s, r, now));
-    patch($('#subnav'), subnav());
+    if (!order().includes(tab)) tab = 'now';
+    const sb = subOf(tab), key = tab + ':' + sb;
+    patch($('#side'), side(s, r, now)); patch($('#show'), show(s, r, now)); patch($('#bottom'), bottom(s, r, now));
     const w = $('#wrap');
-    if (w.dataset.view !== tab) {
-      w.dataset.view = tab;
-      w.innerHTML = tab === 'tonight' ? `<div id="t0"></div><div class="h-cols"><div class="h-main">${col('t1')}</div><div class="h-side">${col('t2')}${col('t3')}${col('t4')}</div></div>`
-        : tab === 'people' ? `${col('p0')}${col('p1')}`
-        : tab === 'watch' ? `${col('p0')}<div class="wt-cols">${col('p1')}${col('p2')}</div>`
-        : tab === 'rsvps' ? `${col('p1')}${col('p2')}`
-        : tab === 'bebbit' ? `<div class="grid2"><div class="col">${col('p1')}${col('p3')}</div>${col('p2')}</div>`
-        : `<div class="grid2">${col('p1')}${col('p2')}</div>`;
-      if (tab === 'tonight') patch($('#t3'), quickMsg());
-      if (tab === 'people') patch($('#p0'), peopleHead(s, now));
-      if (tab === 'watch') patch($('#p0'), watchHead());
-    }
+    if (w.dataset.view !== key) { w.dataset.view = key; w.innerHTML = layout(tab, sb); }
     drawer(s, now);
-    if (tab === 'tonight') { patch($('#t0'), track(s, r)); patch($('#t1'), deck(s, r) + cuesCard(s, r) + evidence(s)); patch($('#t2'), needs(s, r, now)); patch($('#t4'), groupCards(s, now) + systems(s, now) + activity(s)); }
-    else if (tab === 'people') { if (!keep('p0')) patch($('#p0'), peopleHead(s, now)); patch($('#p1'), people(s, now)); }
-    else if (tab === 'watch') { patch($('#p1'), watchGrid(s, now)); patch($('#p2'), streamPanel(s)); }
-    else if (tab === 'messages') { if (!keep('p1')) patch($('#p1'), composer() + schedForm()); patch($('#p2'), schedList(s) + hostNotes(s) + sent(s)); }
-    else if (tab === 'fbi') { patch($('#p1'), fbiLeft(s)); patch($('#p2'), fbiRight(s)); }
-    else if (tab === 'nightwire') { patch($('#p1'), nwLeft(s)); patch($('#p2'), nwRight(s)); }
-    else if (tab === 'bebbit') { if (!keep('p1')) patch($('#p1'), bebCompose()); patch($('#p3'), bebStats(s)); patch($('#p2'), bebList(s)); }
-    else if (tab === 'rsvps') { if (!keep('p1')) patch($('#p1'), rsvpHead(s)); patch($('#p2'), claudeQueue(s) + rsvpList(s)); }
-    else if (tab === 'games') { patch($('#p1'), panel('Mini-games', scope() ? 'your groups\' games' : 'open, close, solve or nudge', typeof Games !== 'undefined' ? Games.hostPanel(s, scope()) : '')); patch($('#p2'), scope() ? '' : printedEvidence(s)); }
-    else if (tab === 'vote') { if (!keep('p1')) patch($('#p1'), voteLeft(s)); patch($('#p2'), revealRight(s)); }
-    else if (tab === 'health') { patch($('#p1'), healthLeft(s, now)); patch($('#p2'), healthRight(s)); }
-    else if (tab === 'setup') { if (!document.activeElement || !document.activeElement.matches('[data-len]')) patch($('#p1'), setupLen(s)); patch($('#p2'), setupTools(s, r)); }
+    if (tab === 'now') {
+      patch($('#n1'), (r.state === 'before' ? heroBefore(s, now) + sayCard(s, STORY.phases[0], 'Your opening line') : r.state === 'over' ? heroOver() : sayCard(s, r.phase, r.state === 'paused' ? 'Paused · say this when you resume' : 'Say this now')) + comingUp(s, r) + feedCard(s));
+      patch($('#n2'), needsCard(s, r, now)); patch($('#n3'), roomCard(s, now) + quickCard());
+      return;
+    }
+    patch($('#ph'), pageHead(s, now));
+    if (tab === 'people') {
+      if (sb === 'guests') { if (!keep('p1')) patch($('#p1'), rsvpHead(s)); patch($('#p2'), claudeQueue(s) + rsvpList(s)); }
+      else { if (!keep('p0')) patch($('#p0'), peopleHead(s, now)); patch($('#p1'), peopleGrid(s, now)); }
+    }
+    else if (tab === 'messages') { if (!keep('p1')) patch($('#p1'), composer() + schedForm()); patch($('#p3'), schedList(s)); patch($('#p2'), hostNotes(s) + sent(s)); }
+    else if (tab === 'worlds') {
+      if (sb === 'bebbit') { if (!keep('p1')) patch($('#p1'), bebCompose()); patch($('#p3'), bebStats(s)); patch($('#p2'), bebList(s)); }
+      else if (sb === 'fbi') { patch($('#p1'), fbiLeft(s) + evidence(s)); patch($('#p2'), fbiRight(s)); }
+      else if (sb === 'nightwire') { patch($('#p1'), nwLeft(s)); patch($('#p2'), nwRight(s)); }
+      else if (sb === 'games') patch($('#p1'), panel('Mini-games', scope() ? 'your groups\' games' : 'open, close, solve or nudge', typeof Games !== 'undefined' ? Games.hostPanel(s, scope()) : ''));
+    }
+    else if (tab === 'finale') { if (!keep('p1')) patch($('#p1'), voteLeft(s)); patch($('#p2'), revealRight(s)); }
+    else if (tab === 'setup') {
+      if (sb === 'health') { patch($('#p1'), healthLeft(s, now)); patch($('#p2'), healthRight(s)); }
+      else if (sb === 'print') patch($('#p1'), printedEvidence(s));
+      else { if (!document.activeElement || !document.activeElement.matches('[data-len]')) patch($('#p1'), setupLen(s)); patch($('#p2'), setupTools(s, r)); }
+    }
   }
-  function go(t) { lastTab[areaOf(t)] = t; if (tab === t) return; tab = t; render(); pulse('enter', 800); window.scrollTo(0, 0); }
+  /** go to a place (and optionally one of its sections). Old section names still work (ALIAS). */
+  function go(t, s2) {
+    const a = ALIAS[t]; if (a) { t = a[0]; s2 = s2 || a[1]; }
+    if (!order().includes(t)) return;
+    if (s2) sub[t] = s2;
+    const was = $('#wrap') && $('#wrap').dataset.view;
+    tab = t; render();
+    if ($('#wrap') && $('#wrap').dataset.view !== was) { pulse('enter', 600); window.scrollTo(0, 0); }
+  }
   /* ---------- Health (Nov 23): connections, errors from phones, and every host action ---------- */
   function phoneRows(s, now) {
     const rank = { offline: 0, flaky: 1, 'never signed in': 2, online: 3, 'no-show': 4 };
@@ -1130,7 +1286,7 @@ ${sign}` };
       if (main) add('Open the Bebbit wall', 'for the projector', 'go', () => window.open('wall.html', '_blank', 'noopener'), 'screen projector feed tv');
       if (main) add('Open the big screen', 'the vote and the reveal', 'go', () => window.open('reveal.html', '_blank', 'noopener'), 'projector reveal tv');
       const u = UNDO[UNDO.length - 1]; if (u) add(`Undo: ${u.label}`, 'Ctrl Z', 'undo', () => undo(), 'revert oops');
-      areas().forEach(([aid, al, ts]) => ts.forEach(([t, l]) => add(`Go to ${l}`, al, 'go', () => go(t), 'section tab open page')));
+      places().concat([['setup', 'Setup', setupSubs()]]).forEach(([p, l, subs]) => { add(`Go to ${l}`, '', 'go', () => go(p), 'place section open page'); subs.forEach(([v, sl]) => add(`Go to ${sl}`, l, 'go', () => go(p, v), 'section tab open page')); });
       if (main) STORY.phases.forEach((p, i) => add(`Jump to ${p.name}`, `phase ${i + 1} · starts ${hmm(Clock.startOf(s, i))}`, 'clock', () => fire('data-jump', String(i)), 'phase ' + p.short));
       if (main) { add('Print pages', 'evidence, posters, badges', 'go', () => window.open('print.html', '_blank', 'noopener'), 'printing'); add('Host books', 'scripts and cheat cards', 'go', () => window.open('books.html', '_blank', 'noopener'), 'script guide'); }
       add(document.body.classList.contains('ht-private') ? 'Show the screen' : 'Hide the screen', 'P', 'go', () => act('privacy'), 'privacy blur');
@@ -1208,6 +1364,10 @@ ${sign}` };
     else if (a === 'fbibonus') { const u = { 'fbi/bonus': ((s.fbi && s.fbi.bonus) || 0) + 1 }; Clock.log(u, 'host', 'Gave the FBI one extra lookup.'); DB.update(u); toast('The FBI got one extra lookup'); }
     else if (a === 'wclose') { W.id = null; render(); }
     else if (a === 'wlock') { W.locked = !W.locked; render(); toast(W.locked ? 'Watching only' : 'You control their phone now', W.locked ? '' : 'warn'); }
+    else if (a === 'start-ask') { if (r.state !== 'before' || ME.role !== 'main') return; if (Ask.sure('Start the night now? The clock starts and the first cues go to phones.', () => act('start-ask'), { title: 'The clock', ok: 'Start the night' })) act('start'); }
+    else if (a === 'sched') { go('messages'); setTimeout(() => { const f = $('#stx'); if (f) f.focus(); }, 50); }
+    else if (a === 'wall') window.open('wall.html', '_blank', 'noopener');
+    else if (a === 'bigscreen') window.open('reveal.html', '_blank', 'noopener');
     else if (a === 'cmd') Cmd.open();
     else if (a === 'qmsg') Cmd.open('message ');
     else if (a === 'undo') undo();
@@ -1240,8 +1400,9 @@ ${sign}` };
       DB.update(u); return toast(a === 'refresh' ? 'Paper rewritten' : 'The paper is out');
     }
     if ((t = q('[data-rv-ov]'))) { const [k, v] = t.dataset.rvOv.split(':'); DB.update({ ['reveal/override/' + k]: v === 'auto' ? null : v === 'win' }); return toast('Result updated'); }
-    if ((t = q('[data-filter]'))) { filter = t.dataset.filter; if (t.dataset.tab) { tab = t.dataset.tab; pulse('enter', 800); } $('#p0') && ($('#p0')._html = null); return render(); }
-    if ((t = q('[data-area]'))) { const a = areas().find(x => x[0] === t.dataset.area); if (a) go(a[2].some(x => x[0] === lastTab[a[0]]) ? lastTab[a[0]] : a[2][0][0]); return; }
+    if ((t = q('[data-filter]'))) { filter = t.dataset.filter; if (t.dataset.tab) { sub.people = 'all'; tab = t.dataset.tab; pulse('enter', 600); } $('#p0') && ($('#p0')._html = null); return render(); }
+    if ((t = q('[data-sub]'))) { const [p, v] = t.dataset.sub.split(':'); return go(p, v); }
+    if ((t = q('[data-nf]'))) { nf.type = t.dataset.nf; return render(); }
     if ((t = q('[data-tab]'))) return go(t.dataset.tab);
     if ((t = q('[data-bpin]'))) { const id = t.dataset.bpin, cur = (DB.get().wall || {}).pin, on = !(cur && cur.id === id && Date.now() - cur.at < 60000), u = { 'wall/pin': on ? { id, at: Date.now() } : null }; Clock.log(u, 'host', on ? 'Put a Bebbit post on the wall.' : 'Took a post off the wall.'); DB.update(u); return toast(on ? 'On the Bebbit wall for a minute' : 'Off the wall'); }
     if ((t = q('[data-schedx]'))) { const k = t.dataset.schedx, j = ((DB.get().sched || {})[k]) || {}, u = { ['sched/' + k]: null }; Clock.log(u, 'host', `Cancelled a scheduled ${j.kind === 'pulse' ? 'buzz' : 'message'} (${fmtAt(j.at)}).`); DB.update(u); return toast('Cancelled'); }
@@ -1340,7 +1501,7 @@ ${sign}` };
     }
     if ((t = q('[data-act="bunphoto"]'))) { hb.photo = null; $('#p1')._html = null; return render(); }
     if ((t = q('[data-asknote]'))) { const k = t.dataset.asknote, n = (DB.get().asks || {})[k]; if (n) DB.update({ ['asks/' + k + '/done']: n.done ? null : Date.now() }); return; }
-    if ((t = q('[data-msg]'))) { tab = 'messages'; render(); $('#mto').value = t.dataset.msg; $('#mtx').focus(); return; }
+    if ((t = q('[data-msg]'))) { W.id = null; go('messages'); const m = $('#mto'); if (m) { m.value = t.dataset.msg; $('#mtx').focus(); } return; }
     if ((t = q('[data-act]'))) act(t.dataset.act);
   }
   document.addEventListener('click', hostClick);
@@ -1363,7 +1524,7 @@ ${sign}` };
     if (k === 'p' || k === 'P') { e.preventDefault(); return act('privacy'); }
     if (document.body.classList.contains('ht-private')) return;
     if (k === 'Escape') { if (!$('#keys').hidden) { $('#keys').hidden = true; return; } if (W.id) { W.id = null; render(); } return; }
-    if (/^[1-9]$/.test(k) && flat()[Number(k) - 1]) { e.preventDefault(); return go(flat()[Number(k) - 1]); }
+    if (/^[1-9]$/.test(k) && order()[Number(k) - 1]) { e.preventDefault(); return go(order()[Number(k) - 1]); }
     if (k === 'k' || k === 'K') { e.preventDefault(); return Cmd.open(); }
     if (k === ' ') { e.preventDefault(); if (r.state === 'live') act('pause'); else if (r.state === 'paused') act('resume'); else if (r.state === 'before' && ME.role === 'main' && !Ask.isOpen()) Ask.sure('Start the night now?', () => act('start'), { title: 'The clock', ok: 'Start the night' }); return; }
     if (k === '+' || k === '=' || e.code === 'Equal' || e.code === 'NumpadAdd') return act('add5');
@@ -1371,8 +1532,8 @@ ${sign}` };
     if (k === 'n' || k === 'N') return act('next');
     if (k === 'b' || k === 'B') return act('back');
     if (k === '?') return act('keys');
-    if (k === 'm' || k === 'M') { e.preventDefault(); go('tonight'); const f = $('#qtx'); if (f) f.focus(); return; }
-    if (k === '/') { e.preventDefault(); go('people'); const f = $('#pq'); if (f) f.focus(); }
+    if (k === 'm' || k === 'M') { e.preventDefault(); return Cmd.open('message '); }
+    if (k === '/') { e.preventDefault(); return Cmd.open(); }
   });
 
   document.addEventListener('input', e => {
