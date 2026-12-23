@@ -340,8 +340,14 @@ const FBI = (() => {
       if (!x.subject) return fail('Choose who gave the statement.');
       if (!text) return fail('Write down what they said.');
       const u = { ['fbi/statements/' + uid('s')]: { subject: x.subject, text, sworn: x.sworn || null, by: me.id, at: Date.now() } };
-      Clock.log(u, 'fbi', `${me.name} logged a ${x.sworn ? 'sworn ' : ''}statement from ${G.byId(x.subject).name}.`); DB.update(u);
-      ui.stmt = { subject: '', text: '', sworn: false }; ui.err = ''; blur(); ctx.redraw(true); return true;
+      Clock.log(u, 'fbi', `${me.name} logged a ${x.sworn ? 'sworn ' : ''}statement from ${G.byId(x.subject).name}.`);
+      /* Dec 23 (stress test): a refused save used to vanish silently. Keep the text until the database has it. */
+      blur();
+      Promise.resolve(DB.update(u)).then(ok => {
+        if (ok === false) return fail('That statement didn\'t save (the connection dropped). Your text is still here: try again.');
+        ui.stmt = { subject: '', text: '', sworn: false }; ui.err = ''; ctx.redraw(true);
+      });
+      return true;
     }
     if (kind === 'edit') {
       const id = f.dataset.id, s = DB.fresh(), x = F(s).statements[id], text = ui.editText.trim();

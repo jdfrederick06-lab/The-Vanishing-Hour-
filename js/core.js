@@ -127,7 +127,7 @@ const Route = (() => {
     { at: 'beb/posts', fn: () => ['pub'], fields: { real: it => it.real && G.byId(it.real) ? uniq(['p/' + it.real].concat(tracers())) : [] } }
   ];
   /* whole branches with one home (longest match wins); everything else is public */
-  const STATIC = [['nw/chat', 'g/crew'], ['fbi/detained', 'pub'], ['fbi', 'g/fbi'], ['log', 'h'], ['todo', 'h'], ['cohosts', 'h'], ['sched', 'h']];   /* sched: send-later messages and buzzes (Dec 19), hosts only */
+  const STATIC = [['nw/chat', 'g/crew'], ['fbi/detained', 'pub'], ['fbi', 'g/fbi'], ['log', 'h'], ['todo', 'h'], ['cohosts', 'h'], ['sched', 'h'], ['clockLeader', 'h']];   /* sched: send-later messages and buzzes (Dec 19), hosts only */
   const under = (p, at) => p === at || p.startsWith(at + '/');
   function ruleFor(p) {
     const it = ITEMS.find(e => e.self ? under(p, e.at) : p.startsWith(e.at + '/'));
@@ -472,7 +472,7 @@ const Clock = {
     });
     /* background chatter on Bebbit (non-characters), so the real posts are harder to spot */
     const ch = (STORY.bebbit && STORY.bebbit.chatter) || [];
-    if (typeof Bebbit !== 'undefined') ch.forEach((c, j) => { if (c.at <= r.nightMin && !(s.chatter && s.chatter[j])) { u['chatter/' + j] = Date.now(); Bebbit.post(u, { by: c.by, text: c.text, plant: true }); } });
+    if (typeof Bebbit !== 'undefined') ch.forEach((c, j) => { if (c.at <= r.nightMin && !(s.chatter && s.chatter[j])) { u['chatter/' + j] = Date.now(); Bebbit.post(u, { by: c.by, text: c.text, plant: true, id: 'chat_' + j }); } });
     /* NightBank: freed-up money arriving, loans going overdue */
     if (typeof NW !== 'undefined' && NW.tick) NW.tick(s, u);
     if (Object.keys(u).length) DB.update(u);
@@ -484,7 +484,7 @@ const Clock = {
     /* the feed entry doubles as the "already sent" marker; a cue with no "to" reaches no phone */
     u['feed/' + id] = { to: c.to || [], title: c.title || 'Planted post', text: c.text || (c.post ? c.post.text : ''), at: Date.now(), kind: c.to ? 'cue' : 'plant' };
     if (c.to) Clock.log(u, 'cue', 'Cue sent to ' + G.toLabel(c.to) + ': ' + (c.title || c.text));
-    if (c.post && typeof Bebbit !== 'undefined') Bebbit.post(u, Object.assign({ plant: true }, c.post));
+    if (c.post && typeof Bebbit !== 'undefined') Bebbit.post(u, Object.assign({ plant: true, id: 'cue_' + id }, c.post));
   }
 };
 

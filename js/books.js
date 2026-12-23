@@ -220,7 +220,7 @@
       if (CQ) {
         html += add('trycoat', 'Test it yourself', `<ol>
           <li>${md('Use **a second phone, or a private (incognito) window**. A device where you\'re signed in as host shows the host view of every tag instead of playing it.')}</li>
-          <li>${md('On it, open the **gala door** and sign in with the code word of a character nobody is playing (open anyone in the host console's People: their code word is at the top).')}</li>
+          <li>${md('On it, open the **gala door** and sign in with the code word of a character nobody is playing (open anyone under People in the host console: their code word is at the top).')}</li>
           <li>${md("On your host terminal: **Setup > The night > Test the sidequest > Open Cliff's Coat now, for testing**. It opens the sidequest without touching the clock, so no cues or messages go to anyone's phone. (Don't jump the clock on the live site: real guests would get the night's messages.)")}</li>
           <li>${md('On the test phone, open the tag links below **in the order the case file asks for**. No stickers needed: a link opens exactly what tapping the sticker would. The **Coat** tab appears after "Take the case".')}</li>
           <li>${md('Try the oddities on the same phone (the table below says how to find each one).')}</li>

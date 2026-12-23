@@ -1620,5 +1620,14 @@ ${sign}` };
     if (Object.keys(u).length) DB.update(u); });
   DB.on(s => { quiet(() => Handlers.apply(s)); render(s); });
   /* only the main host's terminal runs the clock, so two host screens never send a cue twice */
-  setInterval(() => { if (ME) { if (ME.role === 'main') quiet(() => { Clock.tick(); if (typeof Vote !== 'undefined' && Vote.publish) Vote.publish(DB.get()); fireDue(); }); render(); } }, 500);
+  /* Dec 23 (stress test): two main-host consoles open at once both ran the clock and doubled the automatic posts and
+     notices. Now one console leads (clockLeader = { tab, at }, renewed every 2 seconds); the others stand by and take
+     over within 6 seconds if it closes. Automatic posts and notices also have fixed ids now, as a second guard. */
+  const TAB = uid('tab'); let leadAt = 0;
+  function leading() {
+    const L = (DB.get() || {}).clockLeader, now = Date.now(), mine = !L || L.tab === TAB || now - (L.at || 0) > 6000;
+    if (mine && now - leadAt > 2000) { leadAt = now; quiet(() => DB.update({ clockLeader: { tab: TAB, at: now } })); }
+    return mine;
+  }
+  setInterval(() => { if (ME) { if (ME.role === 'main' && leading()) quiet(() => { Clock.tick(); if (typeof Vote !== 'undefined' && Vote.publish) Vote.publish(DB.get()); fireDue(); }); render(); } }, 500);
 })();

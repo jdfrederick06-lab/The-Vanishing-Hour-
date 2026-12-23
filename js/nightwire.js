@@ -131,7 +131,8 @@ const NW = (() => {
   const marketFor = me => (C().market || []).filter(it => it.for.includes(me.group));
 
   /* ---------- shared writes ---------- */
-  function alertWallet(u, w, title, text, except) { membersOf(w).filter(id => id !== except).forEach(id => { u['feed/' + uid('w')] = { to: [id], title, text, at: Date.now(), kind: 'nw' }; }); }
+  /* key: the clock's automatic notices pass a fixed key, so two host consoles can't send them twice */
+  function alertWallet(u, w, title, text, except, key) { membersOf(w).filter(id => id !== except).forEach(id => { u['feed/' + (key ? key + '_' + id : uid('w'))] = { to: [id], title, text, at: Date.now(), kind: 'nw' }; }); }
   function transfer(u, from, to, amt, memo, by, toName, hold) {
     u['nw/tx/' + uid('t')] = { from, to, amt, memo: memo || null, by, at: Date.now(), toName: toName || null, hold: hold || null };
     alertWallet(u, to, 'NightBank', `${money(amt)} received from ${wname(from)}${memo ? ': "' + memo + '"' : '.'}`);
@@ -608,15 +609,15 @@ const NW = (() => {
       u['nw/freeup/' + w + '/toldStep'] = step;
       if (step >= FU_STEPS) {
         u['nw/freeup/' + w + '/told'] = true;
-        alertWallet(u, w, 'NightBank', `The last ${money(f.amt / FU_STEPS)} from your investments has cleared. All ${money(f.amt)} is in your balance now.`);
+        alertWallet(u, w, 'NightBank', `The last ${money(f.amt / FU_STEPS)} from your investments has cleared. All ${money(f.amt)} is in your balance now.`, null, 'fu_' + w + '_' + step);
         Clock.log(u, 'nightwire', `${wname(w)}: all ${money(f.amt)} freed up and cleared.`);
-      } else alertWallet(u, w, 'NightBank', `${money(f.amt * (step - told) / FU_STEPS)} from your investments has cleared (${step} of ${FU_STEPS}). The next part arrives at ${hmm(fuNextAt(s, f))}.`);
+      } else alertWallet(u, w, 'NightBank', `${money(f.amt * (step - told) / FU_STEPS)} from your investments has cleared (${step} of ${FU_STEPS}). The next part arrives at ${hmm(fuNextAt(s, f))}.`, null, 'fu_' + w + '_' + step);
     });
     loans(s).forEach(l => {
       if (l.lateTold || !isLate(s, l)) return;
       u['nw/loans/' + l.id + '/lateTold'] = true;
-      alertWallet(u, l.to, 'Loan overdue', `Your loan from ${wname(l.lender)} is overdue: you owe ${money(l.owed)}. Repay now, or Cameron can call in a favor, freeze your account, name you publicly, or send you to collections. If it isn't settled by the vote, you lose your vote.`);
-      alertWallet(u, l.lender, 'Loan overdue', `${bname(l)} hasn't repaid ${money(l.owed)}. Your call (NightBank > Lending): call in a favor, forgive it, freeze their account, name them publicly, or send them to collections (thrown out). Unsettled by the vote = no vote.`);
+      alertWallet(u, l.to, 'Loan overdue', `Your loan from ${wname(l.lender)} is overdue: you owe ${money(l.owed)}. Repay now, or Cameron can call in a favor, freeze your account, name you publicly, or send you to collections. If it isn't settled by the vote, you lose your vote.`, null, 'late_' + l.id + '_b');
+      alertWallet(u, l.lender, 'Loan overdue', `${bname(l)} hasn't repaid ${money(l.owed)}. Your call (NightBank > Lending): call in a favor, forgive it, freeze their account, name them publicly, or send them to collections (thrown out). Unsettled by the vote = no vote.`, null, 'late_' + l.id + '_l');
       Clock.log(u, 'nightwire', `${bname(l)}'s loan from ${wname(l.lender)} is overdue (${money(l.owed)}).`);
     });
   }

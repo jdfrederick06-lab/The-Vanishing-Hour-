@@ -46,6 +46,8 @@ const Games = (() => {
     const r = Clock.read(s);
     if (r.state === 'before') return 'locked';
     if (r.state === 'over') return 'closed';
+    /* Dec 23 (stress test): eyes on the reveal. Puzzles close when "The truth" starts. */
+    if (PH('truth') >= 0 && r.i >= PH('truth')) return 'closed';
     if (d.opens.phase) return r.i >= PH(d.opens.phase) ? 'open' : 'locked';
     return r.nightMin >= d.opens.min ? 'open' : 'locked';
   }

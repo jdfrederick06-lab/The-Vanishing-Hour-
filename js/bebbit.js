@@ -64,11 +64,12 @@ const Bebbit = (() => {
   /* ---------- writing ---------- */
   /** Add a post to an update. f = { by, real, text, photo, tags, hacked, plant } */
   function post(u, f) {
-    const id = uid('p'), real = f.real || f.by, a = who(f.by), tags = (f.tags || []).filter(t => G.byId(t));
+    /* f.id: automatic posts (cues, chatter) pass a fixed id, so two host consoles can't post them twice */
+    const id = f.id || uid('p'), real = f.real || f.by, a = who(f.by), tags = (f.tags || []).filter(t => G.byId(t));
     u['beb/posts/' + id] = { by: f.by, real, text: f.text || '', photo: safeImg(f.photo) || null, tags: tags.length ? tags : null, at: Date.now(), hacked: f.hacked ? true : null, plant: f.plant ? true : null };
     const what = (f.text || '[photo]').slice(0, 90);
     Clock.log(u, 'bebbit', f.hacked ? `HACKED post by ${who(real).name}, posing as ${a.name}: ${what}` : f.plant ? `Planted post as ${shown(a)}: ${what}` : `${a.name} posted: ${what}`);
-    tags.forEach(t => { if (t !== f.by) u['feed/' + uid('t')] = { to: [t], title: 'Tagged on Bebbit', text: `${shown(a)} tagged you in a post${f.photo ? ' with a photo' : ''}.`, at: Date.now(), kind: 'beb' }; });
+    tags.forEach(t => { if (t !== f.by) u['feed/' + (f.id ? f.id + '_t_' + t : uid('t'))] = { to: [t], title: 'Tagged on Bebbit', text: `${shown(a)} tagged you in a post${f.photo ? ' with a photo' : ''}.`, at: Date.now(), kind: 'beb' }; });
     return id;
   }
   function shrink(file, max = 720, quality = 0.72) {
@@ -146,7 +147,7 @@ const Bebbit = (() => {
   }
   function feed(s, me, ui) {
     const ps = list(s).sort(ui.sort === 'new' ? (a, b) => b.at - a.at : (a, b) => hot(s, b) - hot(s, a));
-    return `<div class="bb">${community(s)}${composer(s, me, ui)}${tabs(ui)}${ps.map(p => card(s, me, ui, p)).join('') || '<div class="card empty">No posts yet. Be the first.</div>'}</div>`;
+    return `<div class="bb">${community(s)}${composer(s, me, ui)}${tabs(ui)}${ps.map(p => card(s, me, ui, p)).join('') || `<div class="card empty">${canWrite(me) ? 'No posts yet. Be the first.' : 'No posts yet. You can read everything on Bebbit tonight, but your team doesn\'t post.'}</div>`}</div>`;
   }
   function peopleList(s, me, ui) {
     const q = ui.q.trim().toLowerCase();
