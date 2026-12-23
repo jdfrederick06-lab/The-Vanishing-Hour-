@@ -181,7 +181,7 @@ const Route = (() => {
       uniq(bs.concat(['pub'])).forEach(b => put(b, p, null));
     }
     function one(p, v) {
-      if (p === 'rsvp' || p.startsWith('rsvp/') || p.startsWith('rsvpback/')) { out[p] = v === undefined ? null : v; return; }
+      if (p === 'rsvp' || p.startsWith('rsvp/') || p.startsWith('rsvpback/') || p === 'seats' || p.startsWith('seats/')) { out[p] = v === undefined ? null : v; return; }
       if (broad(p)) { wipe(p); if (v && typeof v === 'object') Object.keys(v).forEach(k => one(p + '/' + k, v[k])); return; }
       const r = ruleFor(p);
       if (r.bucket) { put(r.bucket, p, v); return; }
@@ -425,6 +425,26 @@ const Session = {
    state.clock = { i, startedAt, len, paused, pausedAt }
    i = phase number (-1 before the night starts, phases.length when it's over).
    Real milliseconds are stored; "speed" (Setup, for testing) makes game time run faster. */
+/* ---------- seats and the waitlist (Dec 23) ----------
+   The first CONFIG.CAP seats go to whoever said they're coming first (a plus-one is a seat of its own, timed from when
+   it was added). Everyone after waits in order and moves up by themselves when someone drops out or is archived.
+   seatAt = when this person last started taking a seat (switching from "no" back to "yes" goes to the back). */
+const Seats = {
+  cap: () => CONFIG.CAP || 40,
+  plan(rsvp) {
+    const items = [];
+    Object.entries(rsvp || {}).forEach(([id, r]) => {
+      if (!r || r.archived || r.reply === 'no') return;
+      items.push({ key: id, at: r.seatAt || r.at || 0 });
+      if (r.plus) items.push({ key: id + ':plus', at: r.plus.at || r.seatAt || r.at || 0 });
+    });
+    items.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
+    const of = {}; let wait = 0;
+    items.forEach((x, i) => { of[x.key] = i < Seats.cap() ? 'in' : 'w' + (++wait); });
+    return { of, taken: Math.min(items.length, Seats.cap()), waiting: wait, full: items.length >= Seats.cap() };
+  }
+};
+
 const Clock = {
   speed: s => (s.setup && s.setup.speed) || 1,
   auto: s => !(s.setup && s.setup.auto === false),

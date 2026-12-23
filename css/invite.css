@@ -421,3 +421,12 @@ p, li, dd, blockquote { text-wrap: pretty; }
 .auto-char span { display: block; margin: 0 0 12px; font-family: var(--serif); font-size: 16px; color: #5a4b33; }
 .auto-go { color: #fbf3df; background: linear-gradient(180deg, #a3213c, #7a1027); font-size: 17px; min-height: 44px; padding: 10px 22px; }
 .auto-fine { margin: 4px 0 0; font-family: var(--serif); font-style: italic; font-size: 14px; color: #8a7a5e; }
+
+/* the 40-seat cap and the waitlist (Dec 23) */
+.wait-banner { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 18px; padding: 14px 16px; border-left: 3px solid var(--claret, #8e1630); background: rgba(142, 22, 48, .07); font-family: var(--serif); }
+.wait-banner b { font-family: var(--display); font-weight: 500; font-style: italic; font-size: 19px; color: var(--claret, #8e1630); }
+.wait-banner span, .wait-note span { font-size: 15px; line-height: 1.5; color: #4a3d2a; }
+.wait-note { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px dashed rgba(156, 116, 40, .5); background: rgba(255, 255, 255, .3); }
+.wait-note b { font-family: var(--serif); font-size: 16px; color: #2a2117; }
+.wait-line { margin: 0 0 12px; font-family: var(--serif); font-size: 16px; line-height: 1.5; color: #4a3d2a; }
+.wait-line b { color: var(--claret, #8e1630); font-weight: 600; }

@@ -245,6 +245,13 @@
     if (b && b.name) return `<div class="auto-res"><p class="auto-lead">Claude has chosen your part.</p>${one(b, 'Your character')}${r.plus ? one(b.plus, 'Your plus-one') : ''}<p class="auto-fine">Not what you hoped for? Open your character and ask for a different part. Your host will recast you personally.</p></div>`;
     return `<div class="auto-res wait"><p class="auto-lead">${early() ? "You're in the casting queue." : 'Claude is choosing your character.'}</p><p>${early() ? `Claude starts casting on ${startDay()}. Within about an hour of that, your character will appear on this card` : 'Check back here within the hour: your character will appear on this card'}${r.email ? ', and your host may email you too' : ''}.</p><button type="button" class="linkbtn" data-iv="recheck">Check now</button></div>`;
   }
+  /* the reply card: a seat, or a place on the waitlist (the host's console works this out; until then, "received") */
+  function seatLine(r) {
+    const s = st.seat, one = (v, who) => !v ? '' : v === 'in' ? `<li><span>${who}</span>Confirmed: you have a seat</li>` : `<li><span>${who}</span>Waitlist, number ${esc(v.slice(1))}. If a seat opens, it's yours.</li>`;
+    if (!s || (!s.me && !s.plus)) return full() ? '<p class="wait-line">The gala is at capacity, so your reply joins the waitlist in order. This card will show your place soon.</p>' : '';
+    const me = s.me && s.me !== 'in' ? `<p class="wait-line"><b>You're on the waitlist (number ${esc(s.me.slice(1))}).</b> Seats open when someone can't come. If one does, it's yours, and your host will let you know.</p>` : '';
+    return me + `<ul class="sum seat-sum">${one(s.me, 'Your seat')}${r.plus ? one(s.plus, 'Plus-one') : ''}</ul>`;
+  }
   function card() {
     const f = st.f, coming = f.reply === 'yes' || f.reply === 'maybe', autoLocked = !!(st.back && st.back.name);
     if (st.step === 'done') {
@@ -257,6 +264,7 @@
         <p class="rep">${esc(rep)}</p>
         ${r.reply === 'no' ? '<p>Thank you for letting us know. If your plans change, you can change your reply here.</p>'
           : `${auto ? autoNote(r) : `<p>A week or two before the night you'll receive your character: who you are, what you're hiding, and the code word that lets you in. ${r.email ? 'It goes to <b>' + esc(r.email) + '</b>.' : 'Your host will hand it to you.'}</p>`}
+            ${seatLine(r)}
             <ul class="sum"><li><span>Part</span>${esc(label(SIZES, r.size) || 'To be decided')}</li>${r.plus ? `<li><span>Plus-one</span>${esc(r.plus.first)} ${esc(r.plus.last)}</li>` : ''}</ul>`}
         <p class="refno">Reply no. ${esc(ref(r.id))}</p>
         <button type="button" class="linkbtn" data-iv="edit">Change my reply</button></div></div>`;
@@ -267,6 +275,7 @@
       <div class="name"><input class="fld" name="first" placeholder="First name" value="${esc(f.first)}" autocomplete="given-name" aria-label="First name"><input class="fld" name="last" placeholder="Last name" value="${esc(f.last)}" autocomplete="family-name" aria-label="Last name"></div>
       <label class="lab">Pronouns <i>(optional)</i><input class="fld" name="pronouns" placeholder="she/her, he/him, they/them…" value="${esc(f.pronouns)}" maxlength="40" list="pron"></label>
       <datalist id="pron"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"></datalist>
+      ${full() && !(st.saved && st.saved.reply !== 'no') ? `<div class="wait-banner"><b>We're at capacity</b><span>All ${esc(String(st.seats.cap || 40))} seats are taken. Reply anyway and you'll join the waitlist, in the order replies come in. If a seat opens, it's yours.</span></div>` : ''}
       <fieldset class="set replies"><legend>Your reply</legend>${REPLIES.map(([v, l]) => opt('reply', v, l, '', f.reply === v)).join('')}</fieldset>
       ${coming ? `
         <fieldset class="set"><legend>How big a part would you like?</legend><span class="hint">Every part is a real part. This is about how much of the spotlight you want.</span>${SIZES.map(([v, l, d]) => opt('size', v, l, d, f.size === v)).join('')}</fieldset>
@@ -274,7 +283,8 @@
           <div class="photo-pick">${f.photo ? `<img src="${f.photo}" alt="Your photo">` : '<span class="ph-empty" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>'}
             <div><label class="btn small-btn">${f.photo ? 'Change photo' : 'Add a photo'}<input type="file" name="photofile" accept="image/*" hidden></label>${f.photo ? '<button type="button" class="linkbtn" data-iv="nophoto">Remove</button>' : ''}<small>It helps us put a face to your name when we cast the night. Only the hosts see it.</small></div></div></div>
         <label class="lab">Email <i>(your character is sent here)</i><input class="fld" type="email" name="email" placeholder="you@example.com" value="${esc(f.email)}" autocomplete="email"></label>
-        <fieldset class="set"><legend>Bringing a plus-one?</legend><span class="hint">They'll get a character of their own.</span><div class="row2">${opt('plus', 'yes', 'Yes', '', f.plus === 'yes')}${opt('plus', 'no', 'Just me', '', f.plus === 'no')}</div></fieldset>
+        ${full() && !(st.saved && st.saved.plus) ? `<div class="set wait-note"><b>Plus-ones are closed</b><span>The gala has reached ${esc(String(st.seats.cap || 40))} guests, so there's no room to add a guest. You can still reply for yourself.</span></div>`
+          : `<fieldset class="set"><legend>Bringing a plus-one?</legend><span class="hint">They'll get a character of their own.</span><div class="row2">${opt('plus', 'yes', 'Yes', '', f.plus === 'yes')}${opt('plus', 'no', 'Just me', '', f.plus === 'no')}</div></fieldset>`}
         ${bringing ? `<div class="plus-box"><span class="leg">Your plus-one</span>
           <div class="name"><input class="fld" name="pfirst" placeholder="First name" value="${esc(f.pfirst)}" aria-label="Plus-one's first name"><input class="fld" name="plast" placeholder="Last name" value="${esc(f.plast)}" aria-label="Plus-one's last name"></div>
           <label class="lab">Their pronouns <i>(optional)</i><input class="fld" name="ppronouns" placeholder="she/her, he/him, they/them…" value="${esc(f.ppronouns)}" maxlength="40" list="pron"></label>
@@ -332,10 +342,13 @@
      own browser can find (the token is the key). Check on load, then once a minute while still waiting. */
   function checkBack() {
     const sv = st.saved; if (!sv || !sv.id || !sv.token || typeof DB.peek !== 'function') return Promise.resolve();
-    return DB.peek('rsvpback/' + sv.id + '/' + sv.token).then(v => { st.back = v && v.name ? v : null; });
+    return DB.peek('rsvpback/' + sv.id + '/' + sv.token).then(v => { st.back = v && v.name ? v : null; st.seat = v ? { me: v.seat || null, plus: v.pseat || null } : null; });
   }
   const waiting = () => st.step === 'done' && st.saved && st.saved.auto && st.saved.auto.consent && st.saved.reply !== 'no' && !st.back;
-  if (st.saved && st.saved.auto) checkBack().then(drawCard);
+  if (st.saved) checkBack().then(drawCard);
+  /* Dec 23: 40 seats, then a waitlist. The host's console keeps the count; the form reads it. */
+  if (typeof DB.peek === 'function') DB.peek('seats').then(v => { st.seats = v || null; drawCard(); }).catch(() => { });
+  function full() { return !!(st.seats && st.seats.full); }
   setInterval(() => { if (waiting() && document.visibilityState === 'visible') checkBack().then(() => { if (st.back) drawCard(); }); }, 60000);
 
   /* ---------- the opener: the clock sweeps, then the room fades up ---------- */
@@ -437,8 +450,9 @@
     if (!f.reply) return fail('Please choose your reply.');
     if (coming && !f.size) return fail('How big a part would you like?');
     if (f.email && !okMail(f.email)) return fail('That email doesn\'t look right.');
-    if (coming && !f.plus) return fail('Are you bringing a plus-one?');
-    const plus = coming && f.plus === 'yes';
+    const noPlus = full() && !(st.saved && st.saved.plus);   /* full: no new plus-ones */
+    if (coming && !f.plus && !noPlus) return fail('Are you bringing a plus-one?');
+    const plus = coming && f.plus === 'yes' && !noPlus;
     if (plus && (!f.pfirst || !f.plast)) return fail('Please write your plus-one\'s first and last name.');
     if (plus && !f.psize) return fail('How big a part would your plus-one like?');
     if (plus && f.pemail && !okMail(f.pemail)) return fail('Your plus-one\'s email doesn\'t look right.');
@@ -448,7 +462,7 @@
     if (wantsAuto && !f.consent) return fail('To be cast within the hour, tick the box to say you understand Claude, an AI, will choose your character. Or choose "No thanks".');
     if (wantsAuto && answers.filter(Boolean).length < 3) return fail('Please answer at least three of the questions (a sentence each is perfect), so Claude can choose well.');
     const rec = { first: f.first, last: f.last, pronouns: f.pronouns || null, photo: f.photo || null, reply: f.reply, size: coming ? f.size : null, email: f.email || null, with: coming ? f.with.trim() || null : null, notes: coming ? f.notes.trim() || null : null,
-      plus: plus ? { first: f.pfirst, last: f.plast, pronouns: f.ppronouns || null, email: f.pemail || null, size: f.psize } : null };
+      plus: plus ? { first: f.pfirst, last: f.plast, pronouns: f.ppronouns || null, email: f.pemail || null, size: f.psize, at: (st.saved && st.saved.plus && st.saved.plus.at) || Date.now() } : null };
     const autoRec = wantsAuto ? { consent: true, at: (st.saved && st.saved.auto && st.saved.auto.at) || Date.now(), answers, plus: plus ? (f.qplus || '').trim() || null : null } : null;
     const s = DB.fresh(), u = {};
     let id;
@@ -459,14 +473,16 @@
       id = st.saved.id;
       const old = before, keep = Object.assign({}, old); delete keep.history; delete keep.token; delete keep.id; delete keep.cast; delete keep.invite;
       Object.assign(rec, { updated: Date.now(), history: (old.history || []).concat([keep]) });
-      ['first', 'last', 'pronouns', 'photo', 'reply', 'size', 'email', 'with', 'notes', 'updated', 'history'].forEach(k => { u['rsvp/' + id + '/' + k] = rec[k]; });
+      /* switching from "no" to coming joins the back of the line for a seat */
+      rec.seatAt = old.reply === 'no' && coming ? Date.now() : (old.seatAt || old.at);
+      ['first', 'last', 'pronouns', 'photo', 'reply', 'size', 'email', 'with', 'notes', 'updated', 'history', 'seatAt'].forEach(k => { u['rsvp/' + id + '/' + k] = rec[k]; });
       if (rec.plus) Object.entries(rec.plus).forEach(([k, v]) => { u['rsvp/' + id + '/plus/' + k] = v; });
       else u['rsvp/' + id + '/plus'] = null;
       if (!locked) u['rsvp/' + id + '/auto'] = autoRec;
       Object.assign(rec, { at: old.at, token: old.token, auto: locked ? old.auto : autoRec });
     } else {
       id = uid('v');
-      Object.assign(rec, { at: Date.now(), token: Math.random().toString(36).slice(2) + Date.now().toString(36), auto: autoRec });
+      Object.assign(rec, { at: Date.now(), seatAt: Date.now(), token: Math.random().toString(36).slice(2) + Date.now().toString(36), auto: autoRec });
       u['rsvp/' + id] = rec;
     }
     const btn = $('#rvf [type=submit]'); if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Sending…'; }

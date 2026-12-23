@@ -4,7 +4,8 @@
    The host steps through the slides; each step also sends a plain copy of the
    slide to every phone (state reveal/slide), so the room can follow along.
 
-   Who won is worked out from the vote, the arrest and the night's money,
+   Who won is worked out from the vote and the night's money (Dec 23, Jacob: the vote always decides the ending;
+   the FBI's arrest is a dramatic moment but doesn't change who wins. FBI ballots count double.),
    and the host can overrule any group (state reveal/override/{key}).
    ===================================================================== */
 const Reveal = (() => {
@@ -13,8 +14,8 @@ const Reveal = (() => {
 
   /** The results, one row per side */
   function results(s) {
-    const T = Vote.tally(s, 'thief'), K = Vote.tally(s, 'killer'), A = Vote.arrest(s);
-    const killer = R().killer, arrested = A ? A.who : K.top;
+    const T = Vote.tally(s, 'thief'), K = Vote.tally(s, 'killer');
+    const killer = R().killer, named = K.top;   /* the weighted vote's choice decides the ending */
     const crewNamed = !!(T.top && G.byId(T.top) && G.byId(T.top).group === R().thiefGroup);
     const sold = !!(s.nw && s.nw.sale && s.nw.sale.sold);
     const viv = (Vote.ballots(s)[R().diamondThief] || {}).killer === killer;
@@ -23,7 +24,7 @@ const Reveal = (() => {
       fbi: { who: 'The FBI', win: crewNamed || !sold, why: crewNamed ? 'The room named the art crew, so the painting is recovered, and so is the Winter Star.' : !sold ? 'The painting never sold, so it\'s still in the building. The Winter Star is recovered too.' : 'The painting was sold and the crew was never named. Only the Winter Star comes home.' },
       crew: { who: 'The art crew', win: !crewNamed && sold, why: !sold ? 'The painting never sold, so nobody gets paid.' : crewNamed ? 'They sold it, but the room named them.' : 'They sold the painting, got paid and were never named.' },
       vivienne: { who: 'Vivienne Roux', win: viv, why: viv ? 'She recognized "Ro" and named the killer, so she\'s released for helping the investigation.' : 'She didn\'t name the killer, so she stays in custody for the Winter Star.' },
-      rowan: { who: 'Rowan Hale', win: !!arrested && arrested !== killer, why: arrested === killer ? 'Arrested. He inherits nothing.' : `${arrested ? nm(arrested) : 'Nobody'} was arrested instead. Rowan walks away with everything.` }
+      rowan: { who: 'Rowan Hale', win: named !== killer, why: named === killer ? 'The room named him. He inherits nothing.' : `The room named ${named ? nm(named) : 'nobody'} instead. Rowan walks away with everything.` }
     };
     const ov = (s.reveal && s.reveal.override) || {};
     return Object.entries(auto).map(([key, x]) => Object.assign({ key, auto: x.win, overruled: typeof ov[key] === 'boolean' }, x, typeof ov[key] === 'boolean' ? { win: ov[key] } : {}));

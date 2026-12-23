@@ -678,7 +678,7 @@
     const castN = coming.filter(r => r.cast).length + pluses.filter(r => r.plus.cast).length, heads = coming.length + pluses.length;
     const fb = (k, l) => `<button class="btn small ghost seg-btn" data-rvshow="${k}" aria-pressed="${rv.show === k}">${l}</button>`;
     return panel('Replies', `<a class="btn small" href="index.html" target="_blank" rel="noopener">Open the invitation page</a> <button class="btn small" data-act="rvcsv">Download spreadsheet</button> <button class="btn small" data-rvbulk="unaccepted">Remind everyone who hasn't accepted</button> <button class="btn small" data-rvbulk="unread">Remind everyone who hasn't read their file</button>`, `
-      <div class="stats"><div class="stat"><small>Coming</small><b>${n('yes')}</b></div><div class="stat"><small>Maybe</small><b>${n('maybe')}</b></div><div class="stat"><small>Plus-ones</small><b>${pluses.length}</b></div><div class="stat"><small>Not coming</small><b>${n('no')}</b></div><div class="stat"><small>Cast so far</small><b>${castN}<em class="rv-of"> / ${heads}</em></b></div></div>
+      <div class="stats"><div class="stat"><small>Seats taken</small><b>${SEATS.taken} <span class="rv-of">/ ${Seats.cap()}</span></b></div><div class="stat"><small>Waitlist</small><b>${SEATS.waiting}</b></div><div class="stat"><small>Coming</small><b>${n('yes')}</b></div><div class="stat"><small>Maybe</small><b>${n('maybe')}</b></div><div class="stat"><small>Plus-ones</small><b>${pluses.length}</b></div><div class="stat"><small>Not coming</small><b>${n('no')}</b></div><div class="stat"><small>Cast so far</small><b>${castN}<em class="rv-of"> / ${heads}</em></b></div></div>
       <div class="mg-games rv-tally"><span><b>Part</b> ${Object.entries(RV.size).filter(([k]) => k !== 'cameo' || cnt(k)).map(([k, l]) => `${l} ${cnt(k)}`).join(' · ')}</span><span><b>Headcount</b> ${heads} (${coming.length} replies + ${pluses.length} plus-ones)</span></div>
       <div class="pp-head rv-head2"><div class="pp-search">${I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>')}<input class="field" id="rvq" placeholder="Search names, emails, notes" value="${esc(rv.q)}" autocomplete="off" aria-label="Search replies"></div>
         <div class="filters">${fb('all', 'All')}${fb('yes', 'Coming')}${fb('maybe', 'Maybe')}${fb('no', 'Not coming')}${fb('uncast', 'Not cast yet')}${fb('archived', 'Archived')}</div></div>`);
@@ -781,7 +781,9 @@ ${sign}` };
      The result goes to rsvpback/{id}/{token}, the one place that guest's own reply card can read. */
   /* the five questions, as the RSVP form asks them (js/invite.js > SURVEY): keep the two in step */
   const SURVEY_Q = ['Describe yourself at a party, in a sentence.', 'Would you rather catch the culprit, pull off the crime, or watch the drama unfold? Why?', 'How do you feel about keeping secrets and lying (in character)?', 'What kind of character would you love to play?', 'Anything you would rather not do?'];
-  const autoOn = r =>!!(r && !r.archived && r.reply !== 'no' && r.auto && r.auto.consent);
+  let SEATS = { of: {}, taken: 0, waiting: 0, full: false };
+  const seatOf = (id, plus) => SEATS.of[id + (plus ? ':plus' : '')] || null;
+  const autoOn = r =>!!(r && !r.archived && r.reply !== 'no' && r.auto && r.auto.consent && seatOf(r.id) !== null && seatOf(r.id) === 'in');
   const backPath = r => 'rsvpback/' + r.id + '/' + r.token;
   const backOf = ch => ({ name: ch.name, role: ch.role || '', link: youLink(ch) });
   /** the writes that tell an opted-in guest's reply card who they (or their plus-one) are now */
@@ -793,6 +795,27 @@ ${sign}` };
     else Object.entries(backOf(ch)).forEach(([k, v]) => { u[base + '/' + k] = v; });
   }
   /* the row's casting-by-Claude status: waiting, cast, or turned down (then it's Jacob's call; Claude won't retry) */
+  /* the seat chip on each reply: confirmed, or their place on the waitlist (and their plus-one's) */
+  function seatChip(r) {
+    const one = (v, who) => !v ? '' : v === 'in' ? '' : ` <span class="chip warn" title="${who} moves up when a seat frees">${who === 'Plus-one' ? 'Plus-one: ' : ''}waitlist #${v.slice(1)}</span>`;
+    return one(seatOf(r.id), 'Guest') + (r.plus ? one(seatOf(r.id, true), 'Plus-one') : '');
+  }
+  /* main host: publish the seat count for the invitation page, and tell each guest where they stand (their reply card) */
+  let seatsKey = null, seatsHold = 0; const seatSent = {};
+  function syncSeats(s) {
+    SEATS = Seats.plan(s.rsvp);
+    if (ME.role !== 'main' || !s.rsvp || Date.now() < seatsHold) return;
+    const pub = { taken: SEATS.taken, cap: Seats.cap(), waiting: SEATS.waiting, full: SEATS.full }, key = JSON.stringify(pub);
+    if (seatsKey !== key) { seatsKey = key; quiet(() => Promise.resolve(DB.update({ seats: Object.assign({ at: Date.now() }, pub) })).then(ok => { if (ok === false) { seatsKey = null; seatsHold = Date.now() + 60000; } })); }
+    const u = {};
+    Object.entries(s.rsvp).forEach(([id, r]) => {
+      if (!r || !r.token) return;
+      const v = seatOf(id), pv = r.plus ? seatOf(id, true) : null, k = v + '|' + pv;
+      if (seatSent[id] === k) return;
+      seatSent[id] = k; u['rsvpback/' + id + '/' + r.token + '/seat'] = v; u['rsvpback/' + id + '/' + r.token + '/pseat'] = pv;
+    });
+    if (Object.keys(u).length) quiet(() => Promise.resolve(DB.update(u)).then(ok => { if (ok === false) { Object.keys(seatSent).forEach(k => delete seatSent[k]); seatsHold = Date.now() + 60000; } }));
+  }
   function autoChip(s, r) {
     if (!r.auto || !r.auto.consent || r.reply === 'no') return '';
     if (!r.auto.cast) return r.cast ? '' : ' <span class="chip warn">waiting for Claude</span>';
@@ -837,7 +860,7 @@ ${sign}` };
     const pick = (key, cur, who) => `<select class="field rv-cast" data-rvcast="${key}" aria-label="Cast ${esc(who)} as"><option value="">Not cast</option><optgroup label="Co-hosts">${Object.keys(COH).filter(cohostCh).map(r => opt(key, cur, 'host:' + r, 'Co-host: ' + COH[r])).join('')}</optgroup>${Object.keys(STORY.groups).map(g => `<optgroup label="${esc(STORY.groups[g].name)}">${chars.filter(c => c.group === g).map(c => opt(key, cur, c.id, c.name)).join('')}</optgroup>`).join('')}</select>${cur && chOf(cur) ? `<small class="mono rv-code">${esc(chOf(cur).code)}</small>` : ''}`;
     const face = r => r.photo && /^data:image\/(jpeg|png|webp);base64,/.test(r.photo) ? `<img class="rv-ph" src="${esc(r.photo)}" alt="">` : `<span class="rv-ph none">${esc(initials(r.first + ' ' + r.last))}</span>`;
     return panel(`${rv.show === 'archived' ? 'Archived replies' : 'Every reply'} · ${list.length}`, 'never deleted; changes keep the earlier version', `<div class="tbl-wrap"><table class="tbl rv-tbl"><thead><tr><th>Name</th><th>Reply</th><th>Part</th><th>Email</th><th>Notes</th><th>Character</th><th>Replied</th><th></th></tr></thead><tbody>
-      ${list.map(r => `<tr class="${r.archived ? 'gone' : ''}"><td><div class="rv-who">${face(r)}<div><b>${esc(r.first)} ${esc(r.last)}</b>${r.pronouns ? `<small>${esc(r.pronouns)}</small>` : ''}${r.updated ? ` <span class="chip" title="Changed ${(r.history || []).length} time(s)">changed</span>` : ''}${dupe(r) ? ' <span class="chip bad">same name twice?</span>' : ''}${autoChip(s, r)}</div></div></td>
+      ${list.map(r => `<tr class="${r.archived ? 'gone' : ''}"><td><div class="rv-who">${face(r)}<div><b>${esc(r.first)} ${esc(r.last)}</b>${r.pronouns ? `<small>${esc(r.pronouns)}</small>` : ''}${r.updated ? ` <span class="chip" title="Changed ${(r.history || []).length} time(s)">changed</span>` : ''}${dupe(r) ? ' <span class="chip bad">same name twice?</span>' : ''}${seatChip(r)}${autoChip(s, r)}</div></div></td>
         <td><span class="chip ${r.reply === 'yes' ? 'ok' : r.reply === 'no' ? 'bad' : ''}">${RV.reply[r.reply] || ''}</span></td>
         <td>${RV.size[r.size] || '<span class="mute">—</span>'}${r.world ? `<small class="mute" style="display:block">old form: ${esc(RV.world[r.world] || r.world)}</small>` : ''}</td>
         <td class="mute">${r.email ? esc(r.email) : '—'}</td>
@@ -915,7 +938,8 @@ ${sign}` };
      Written by the main host from the whole night (only the host has the truth), saved at news,
      and shown by news.html. While news.closed is set, every player's site opens the paper instead. */
   function composePaper(s) {
-    const R = STORY.reveal || {}, killer = G.byId(R.killer), A = Vote.arrest(s), arrested = A && G.byId(A.who);
+    /* the vote decides the ending (Dec 23), so the paper names the room's choice */
+    const R = STORY.reveal || {}, killer = G.byId(R.killer), arrested = G.byId(Vote.tally(s, 'killer').top) || null;
     const K = Vote.tally(s, 'killer'), T = Vote.tally(s, 'thief'), nm = id => (G.byId(id) || { name: id }).name;
     const sale = s.nw && s.nw.sale, sold = sale && sale.sold;
     const players = {}; Object.values(s.rsvp || {}).forEach(r => { if (!r || r.archived) return; if (r.cast) players[r.cast] = `${r.first || ''} ${r.last || ''}`.trim(); if (r.plus && r.plus.cast) players[r.plus.cast] = `${r.plus.first || ''} ${r.plus.last || ''}`.trim(); });
@@ -1629,5 +1653,5 @@ ${sign}` };
     if (mine && now - leadAt > 2000) { leadAt = now; quiet(() => DB.update({ clockLeader: { tab: TAB, at: now } })); }
     return mine;
   }
-  setInterval(() => { if (ME) { if (ME.role === 'main' && leading()) quiet(() => { Clock.tick(); if (typeof Vote !== 'undefined' && Vote.publish) Vote.publish(DB.get()); fireDue(); }); render(); } }, 500);
+  setInterval(() => { if (ME) { syncSeats(DB.get() || {}); if (ME.role === 'main' && leading()) quiet(() => { Clock.tick(); if (typeof Vote !== 'undefined' && Vote.publish) Vote.publish(DB.get()); fireDue(); }); render(); } }, 500);
 })();

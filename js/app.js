@@ -60,13 +60,13 @@
 
   const head = () => {
     const chip = `<button class="me-chip" data-tab="me" aria-label="Your file"><span class="avatar">${esc(initials(ME.name))}</span>${esc(ME.name.split(' ')[0])}</button>`;
-    /* Dec 23: a federal case-management system (css/fbi-gov.css): a controlled-information banner, the official
-       header and a session line with the agent's tag (SA = special agent, IA = analyst, ET = evidence technician) */
+    /* Dec 23: the agency app, navy and gold (css/fbi-agency.css): the classification strip, the seal, and the agent on
+       duty with their tag (SA = special agent, IA = analyst, ET = evidence technician) */
     if (WORLD === 'fbi') {
       const p = ME.name.split(' '), tag = (/Analyst/.test(ME.role) ? 'IA' : /Technician/.test(ME.role) ? 'ET' : 'SA') + ' ' + p[0][0] + '. ' + p[p.length - 1].toUpperCase();
-      const seal = `<svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#fff"/><circle cx="22" cy="22" r="19" fill="#162e51"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#c2a359" stroke-width="1"/><circle cx="22" cy="22" r="13" fill="none" stroke="#c2a359" stroke-width=".6" stroke-dasharray="1.2 1.6"/><path d="M22 11.5 L24.6 19 L32.5 19 L26.1 23.6 L28.6 31.2 L22 26.6 L15.4 31.2 L17.9 23.6 L11.5 19 L19.4 19 Z" fill="#c2a359"/></svg>`;
-      return `<div class="fbi-strip"><b>CUI</b> // Law enforcement sensitive</div><div class="head-fbi">${seal}<div class="fbi-id"><small>Federal Bureau of Investigation</small><b class="t">Case Management System</b></div>${chip}</div>
-        <div class="fbi-session"><i></i><span>Signed in · <b>${esc(tag)}</b></span><span>Art Crime Team · Case <b>${esc(STORY.fbi.caseNo)}</b></span></div>`;
+      const seal = `<svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="fbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dc9a"/><stop offset=".55" stop-color="#d4b25c"/><stop offset="1" stop-color="#9c7428"/></linearGradient></defs><circle cx="22" cy="22" r="21" fill="url(#fbg)"/><circle cx="22" cy="22" r="19.2" fill="#0b1a30"/><circle cx="22" cy="22" r="15.6" fill="none" stroke="url(#fbg)" stroke-width="1"/><circle cx="22" cy="22" r="13.2" fill="none" stroke="#d4b25c" stroke-opacity=".6" stroke-width=".6" stroke-dasharray="1.2 1.6"/><path d="M22 11.5 L24.6 19 L32.5 19 L26.1 23.6 L28.6 31.2 L22 26.6 L15.4 31.2 L17.9 23.6 L11.5 19 L19.4 19 Z" fill="url(#fbg)"/></svg>`;
+      return `<div class="fbi-strip">Classified <i></i> Law enforcement sensitive</div><div class="head-fbi">${seal}<div class="fbi-id"><small>Federal Bureau of Investigation</small><b class="t">Headquarters</b></div>${chip}</div>
+        <div class="fbi-session"><i></i><span>On duty · <b>${esc(tag)}</b></span><span>Art Crime Team · Case <b>${esc(STORY.fbi.caseNo)}</b></span></div>`;
     }
     if (WORLD === 'bebbit') return `<div class="head-beb"><div class="beb-mark sm">b</div>bebbit${chip}</div>`;
     /* NIGHTWIRE wears its Omnizon disguise (Nov 24) */

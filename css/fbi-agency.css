@@ -1,0 +1,136 @@
+/* =====================================================================
+   THE VANISHING HOUR — FBI Headquarters, the agency app (Dec 23, Jacob chose "B: the original navy and gold,
+   finished properly"). Fully committed to dark navy (the old version was light pages with navy pieces, which is
+   what felt in-between). Gold is kept for the seal, what's active and what to press. Sharp cards with a hairline
+   gold edge, a little depth, smooth motion. Records stay cream paper files, so they read like evidence.
+   Manrope + JetBrains Mono. Loaded last on app.html; only the FBI app changes.
+   ===================================================================== */
+body[data-world="fbi"] {
+  --bg: #06101e; --card: #0c1a2e; --card2: #10223a; --raise: #142a46; --line: rgba(212,178,92,.16); --line2: rgba(255,255,255,.1);
+  --text: #e9eef6; --mute: #8ea2bd; --dim: #5f7591; --accent: #d4b25c; --gold: #d4b25c; --gold2: #f3dc9a; --on-accent: #0a1526;
+  --danger: #e26d5a; --ok: #5fd19b; --head: #050d19; --blue: #6fa3ff;
+  --font: 'Manrope', 'Inter', system-ui, sans-serif; --display: 'Manrope', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --r: 10px; --r-lg: 14px;
+}
+body[data-world="fbi"]:not(.is-door) { background: radial-gradient(120% 60% at 50% -10%, #12284a 0%, rgba(6,16,30,0) 60%), var(--bg); background-attachment: fixed; color: var(--text); font-family: var(--font); }
+body[data-world="fbi"] .amb-fbi { background: radial-gradient(60% 40% at 100% 0%, rgba(212,178,92,.07), transparent 70%); }
+body[data-world="fbi"] .mono { font-family: var(--mono); }
+body[data-world="fbi"] .mute, body[data-world="fbi"] .sec-title, body[data-world="fbi"] .kicker { color: var(--mute); }
+body[data-world="fbi"] .sec-title { font: 700 11px/1.3 var(--font); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); opacity: .85; }
+
+/* ---------- the strip, the header, the agent on duty ---------- */
+body[data-world="fbi"] .fbi-strip { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 22px; padding: 3px 10px; background: linear-gradient(90deg, #5e0f0b, #8f1d17 30%, #8f1d17 70%, #5e0f0b); color: #ffdcd6; font: 700 10px/1.2 var(--mono); letter-spacing: .22em; text-transform: uppercase; }
+body[data-world="fbi"] .fbi-strip i { width: 4px; height: 4px; border-radius: 50%; background: #ffb4a8; }
+body[data-world="fbi"] .head-fbi { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: linear-gradient(180deg, #0b1a30, #071326); color: #fff; border-bottom: 1px solid rgba(212,178,92,.35); box-shadow: 0 10px 30px rgba(0,0,0,.35); overflow: hidden; }
+body[data-world="fbi"] .head-fbi::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(100deg, transparent, rgba(243,220,154,.12), transparent); animation: fbSheen 7s ease-in-out infinite; pointer-events: none; }
+@keyframes fbSheen { 0%, 55% { transform: translateX(0); } 100% { transform: translateX(380%); } }
+body[data-world="fbi"] .head-fbi svg { flex: none; filter: drop-shadow(0 2px 8px rgba(212,178,92,.35)); }
+body[data-world="fbi"] .fbi-id { min-width: 0; flex: 1; }
+body[data-world="fbi"] .fbi-id small { display: block; font: 700 9.5px/1.2 var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+body[data-world="fbi"] .fbi-id b { display: block; margin-top: 3px; font: 800 20px/1.1 var(--font); letter-spacing: -.01em; color: #fff; }
+body[data-world="fbi"] .head-fbi .me-chip { border: 1px solid rgba(212,178,92,.4); border-radius: 99px; background: rgba(212,178,92,.08); color: #fff; font: 700 13px/1 var(--font); }
+body[data-world="fbi"] .head-fbi .avatar { background: linear-gradient(160deg, #f3dc9a, #c49d42); color: #0a1526; font-weight: 800; }
+body[data-world="fbi"] .fbi-session { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px; background: rgba(5,13,25,.85); border-bottom: 1px solid var(--line2); color: var(--mute); font: 500 11.5px/1.35 var(--font); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body[data-world="fbi"] .fbi-session b { color: var(--gold2); font: 600 11px/1 var(--mono); letter-spacing: .06em; }
+body[data-world="fbi"] .fbi-session i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(95,209,155,.6); animation: fbOnline 2.4s infinite; }
+@keyframes fbOnline { 70% { box-shadow: 0 0 0 6px rgba(95,209,155,0); } 100% { box-shadow: 0 0 0 0 rgba(95,209,155,0); } }
+body[data-world="fbi"] .fbi-session span:last-child { margin-left: auto; }
+
+/* ---------- surfaces, buttons, fields ---------- */
+body[data-world="fbi"] .card { position: relative; border-radius: var(--r-lg); border: 1px solid var(--line); background: linear-gradient(180deg, #0f1f36, #0b182b); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 12px 30px rgba(0,0,0,.28); }
+body[data-world="fbi"] .card.empty, body[data-world="fbi"] .empty { color: var(--mute); }
+body[data-world="fbi"] .btn { border-radius: 10px; font: 700 14px/1 var(--font); }
+body[data-world="fbi"] .btn.primary { background: linear-gradient(180deg, #ecd189, #d4b25c 55%, #b8933f); border: 0; color: #0a1526; box-shadow: 0 8px 20px rgba(212,178,92,.22), inset 0 1px 0 rgba(255,255,255,.45); }
+body[data-world="fbi"] .btn.primary:hover { filter: brightness(1.06); }
+body[data-world="fbi"] .btn:not(.primary):not(.danger) { background: rgba(255,255,255,.04); color: var(--text); border: 1px solid var(--line2); }
+body[data-world="fbi"] .btn.danger { background: rgba(226,109,90,.14); color: #ffb3a6; border: 1px solid rgba(226,109,90,.4); }
+body[data-world="fbi"] .field { border-radius: 10px; border: 1px solid var(--line2); background: #071326; color: var(--text); font: 500 15px/1.3 var(--font); }
+body[data-world="fbi"] .field::placeholder { color: var(--dim); }
+body[data-world="fbi"] .field:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,178,92,.18); }
+body[data-world="fbi"] select.field option { background: #0c1a2e; color: var(--text); }
+body[data-world="fbi"] .check input { accent-color: var(--gold); }
+body[data-world="fbi"] .err { color: #ff9f8f; }
+body[data-world="fbi"] .chip { border-color: var(--line2); background: rgba(255,255,255,.05); color: var(--text); }
+body[data-world="fbi"] a { color: var(--gold2); }
+
+/* ---------- Now: the case card ---------- */
+body[data-world="fbi"] .hero-fbi { border-radius: 16px; border: 1px solid rgba(212,178,92,.28); background: linear-gradient(160deg, #13294d, #0a1730 70%); color: #fff; box-shadow: 0 18px 40px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.06) inset; }
+body[data-world="fbi"] .hero-fbi .hero-tag { color: var(--gold); font-family: var(--mono); letter-spacing: .16em; }
+body[data-world="fbi"] .hero-fbi .hero-live { border-radius: 99px; border: 1px solid rgba(212,178,92,.4); background: rgba(212,178,92,.08); color: var(--gold2); font: 700 11px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; }
+body[data-world="fbi"] .hero-fbi .hero-live.on i { background: var(--ok); }
+body[data-world="fbi"] .hero-fbi .hero-ring .trk { stroke: rgba(255,255,255,.1); }
+body[data-world="fbi"] .hero-fbi .hero-ring .val { stroke: var(--gold); filter: drop-shadow(0 0 6px rgba(212,178,92,.5)); }
+body[data-world="fbi"] .hero-fbi .hero-c b { color: var(--gold2); font-family: var(--mono); }
+body[data-world="fbi"] .hero-fbi .hero-steps i { background: rgba(255,255,255,.12); }
+body[data-world="fbi"] .hero-fbi .hero-steps i.done { background: rgba(212,178,92,.55); }
+body[data-world="fbi"] .hero-fbi .hero-steps i.on { background: var(--gold); box-shadow: 0 0 8px rgba(212,178,92,.6); }
+
+/* messages for me */
+body[data-world="fbi"] .nf { border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gold); background: linear-gradient(180deg, #102340, #0b192d); color: var(--text); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+body[data-world="fbi"] .nf b, body[data-world="fbi"] .nf .ttl { color: #fff; }
+body[data-world="fbi"] .nf small, body[data-world="fbi"] .nf .when { color: var(--gold); background: none; font-family: var(--mono); }
+body[data-world="fbi"] .nf span { color: #c8d4e6; }
+
+/* ---------- the bottom bar ---------- */
+body[data-world="fbi"] .app-nav { background: rgba(6,14,27,.9); border-top: 1px solid rgba(212,178,92,.2); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); }
+body[data-world="fbi"] .app-nav button { color: #7d91ad; font-family: var(--font); font-weight: 700; }
+body[data-world="fbi"] .app-nav button[aria-current="true"] { color: var(--gold2); background: rgba(212,178,92,.1); }
+body[data-world="fbi"] .app-nav button[aria-current="true"] svg { color: var(--gold); filter: drop-shadow(0 0 6px rgba(212,178,92,.45)); }
+body[data-world="fbi"] .badge { background: var(--danger); color: #fff; }
+
+/* ---------- Records, Statements, Case board, Team ---------- */
+body[data-world="fbi"] .fb-case { border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(90deg, #0b1a30, #102644); color: var(--mute); box-shadow: none; }
+body[data-world="fbi"] .fb-case .mono { color: var(--gold2); letter-spacing: .12em; }
+body[data-world="fbi"] .fb-tag { border-radius: 6px; font: 700 10.5px/1.1 var(--font); letter-spacing: .08em; text-transform: uppercase; background: rgba(111,163,255,.14); color: #bcd3ff; }
+body[data-world="fbi"] .fb-tag.ok { background: rgba(95,209,155,.16); color: #9ff0c7; }
+body[data-world="fbi"] .fb-tag.red { background: rgba(226,109,90,.18); color: #ffb3a6; }
+body[data-world="fbi"] .fb-tag.gold { background: rgba(212,178,92,.18); color: var(--gold2); }
+body[data-world="fbi"] .fb-sub { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: #071326; border: 1px solid var(--line2); }
+body[data-world="fbi"] .fb-sub button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--mute); font: 700 13px/1 var(--font); transition: color .2s, background .2s; }
+body[data-world="fbi"] .fb-sub button[aria-current="true"] { background: linear-gradient(180deg, #1a3358, #13284a); color: #fff; box-shadow: inset 0 0 0 1px rgba(212,178,92,.35), 0 4px 12px rgba(0,0,0,.3); }
+body[data-world="fbi"] .fb-search { position: relative; border-radius: 14px; border: 1px solid rgba(212,178,92,.28); background: linear-gradient(160deg, #13294d, #0a1730); padding: 16px; gap: 12px; box-shadow: 0 16px 36px rgba(0,0,0,.35); }
+body[data-world="fbi"] .fb-search::before { content: 'Records database · secure query'; font: 700 10px/1.2 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+body[data-world="fbi"] .fb-shields { color: #fff; font: 700 12px/1.3 var(--font); }
+body[data-world="fbi"] .fb-shields .mono { color: var(--gold2); }
+body[data-world="fbi"] .fb-search .field { background: rgba(5,13,25,.7); border-color: rgba(255,255,255,.14); }
+body[data-world="fbi"] .fb-k { font: 700 11px/1.3 var(--font); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+body[data-world="fbi"] .fb-match, body[data-world="fbi"] .fb-hist { border-top: 1px solid var(--line2); color: var(--text); }
+body[data-world="fbi"] .fb-match span:first-child { color: var(--gold2); }
+body[data-world="fbi"] .fb-match .mono, body[data-world="fbi"] .fb-hist .mono, body[data-world="fbi"] .fb-hist small { color: var(--mute); }
+body[data-world="fbi"] .fb-hist b { color: #fff; }
+body[data-world="fbi"] .fb-st { color: var(--text); }
+body[data-world="fbi"] .fb-quote { border-left: 2px solid rgba(212,178,92,.5); color: #dbe3ef; }
+body[data-world="fbi"] .fb-ev, body[data-world="fbi"] .fb-poi, body[data-world="fbi"] .fb-agent { border-top-color: var(--line2); }
+body[data-world="fbi"] .fb-ev .mono { color: var(--gold); }
+body[data-world="fbi"] .fb-poi small, body[data-world="fbi"] .fb-agent small { color: var(--mute); }
+body[data-world="fbi"] .fb-sec { border-radius: 0 10px 10px 0; border-left: 3px solid var(--gold); background: rgba(212,178,92,.07); color: var(--text); }
+body[data-world="fbi"] .fb-sec.sealed { border-left-color: var(--danger); background: #04080f; color: #e9e9e9; }
+/* a record stays a paper file: evidence you're holding */
+body[data-world="fbi"] .fb-rec { border-radius: 6px; border: 1px solid #d8d2bd; background: #fbf8ee; color: #1a1712; box-shadow: 0 14px 30px rgba(0,0,0,.4); }
+body[data-world="fbi"] .fb-rec .fb-fields dt { color: #6b6455; }
+body[data-world="fbi"] .fb-rec .fb-fields dd, body[data-world="fbi"] .fb-rec .fb-note { color: #1a1712; }
+body[data-world="fbi"] .fb-rec .fb-sec { background: #f1ecdc; color: #1a1712; border-left-color: #8f1d17; }
+
+/* cards arrive smoothly */
+body[data-world="fbi"] .app-main > * { animation: fbIn .45s cubic-bezier(.2,.8,.2,1) both; }
+body[data-world="fbi"] .app-main > *:nth-child(2) { animation-delay: .04s; } body[data-world="fbi"] .app-main > *:nth-child(3) { animation-delay: .08s; } body[data-world="fbi"] .app-main > *:nth-child(4) { animation-delay: .12s; }
+@keyframes fbIn { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { body[data-world="fbi"] .head-fbi::after, body[data-world="fbi"] .fbi-session i, body[data-world="fbi"] .app-main > * { animation: none; } }
+
+/* ---------- the header label on one line ---------- */
+body[data-world="fbi"] .fbi-id small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .12em; font-size: 9px; }
+
+/* ---------- Banking: the Federal Credit Union, in the same navy ---------- */
+body[data-world="fbi"] .nb { --nb-ink: #e9eef6; --nb-mute: #8ea2bd; --nb-line: rgba(255,255,255,.1); --nb-bg: #0a1628; --nb-acc: #d4b25c; --nb-pos: #5fd19b; --nb-neg: #ff9f8f; background: transparent; border: 0; box-shadow: none; font-family: var(--font); }
+body[data-world="fbi"] .nb .field { background: #071326; color: var(--text); border-color: var(--line2); }
+body[data-world="fbi"] .nb .field:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,178,92,.18); }
+body[data-world="fbi"] .nb-stats > div, body[data-world="fbi"] .nb-panel, body[data-world="fbi"] .nb-fu, body[data-world="fbi"] .nb-lend { background: linear-gradient(180deg, #0f1f36, #0b182b); border: 1px solid var(--line); color: var(--text); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+body[data-world="fbi"] .nb-card { background: linear-gradient(135deg, #1c3a66 0%, #0f2346 55%, #091629 100%); border: 1px solid rgba(212,178,92,.35); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+body[data-world="fbi"] .nb-seg { background: #071326; border: 1px solid var(--line2); }
+body[data-world="fbi"] .nb-seg button { color: var(--mute); }
+body[data-world="fbi"] .nb-seg button[aria-selected="true"] { background: linear-gradient(180deg, #1a3358, #13284a); color: #fff; box-shadow: inset 0 0 0 1px rgba(212,178,92,.35); }
+body[data-world="fbi"] .nb-count, body[data-world="fbi"] .nb-tag, body[data-world="fbi"] .nb-pill { background: rgba(255,255,255,.06); color: var(--mute); }
+body[data-world="fbi"] .nb-secure { background: rgba(95,209,155,.12); color: #9ff0c7; }
+body[data-world="fbi"] .nb .nb-go, body[data-world="fbi"] .nb .btn.small.primary { background: linear-gradient(180deg, #ecd189, #d4b25c 55%, #b8933f); color: #0a1526; border: 0; }
+body[data-world="fbi"] .nb .btn.small:not(.primary):not(.danger), body[data-world="fbi"] .nb .btn.small.ghost { background: rgba(255,255,255,.04); color: var(--text); border: 1px solid var(--line2); }
+body[data-world="fbi"] .nb-brand b, body[data-world="fbi"] .nb b { color: inherit; }

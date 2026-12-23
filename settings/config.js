@@ -29,6 +29,9 @@ const CONFIG = {
   /* Casting by Claude (Dec 13): the RSVP form always offers it; this is when the hourly check-in starts casting.
      Before this date the form and the reply card say casting starts on it, instead of "within the hour". */
   AUTOCAST_FROM: '2027-02-01T00:00:00-05:00',
+  /* Dec 23 (Jacob): 40 seats, plus-ones included. Replies after that join an unlimited waitlist, in order, and move
+     up by themselves when a seat frees. Once it's full, nobody can add a plus-one (they'd go on the waitlist too). */
+  CAP: 40,
   INVITE: {
     DATE: 'A spring evening, 2027 · date to come',
     TIME: 'Doors at 7:00 PM · about two and a half hours',
