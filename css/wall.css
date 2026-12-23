@@ -4,7 +4,7 @@
 html, body { margin: 0; height: 100%; }
 body { background: #0e0920; color: #f5f2ff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
 #root { position: relative; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 2.4vh; padding: 2.8vh 3vw 2.6vh; }
-#root > * { position: relative; z-index: 1; }
+#root > *:not(.wl-bg) { position: relative; z-index: 1; }
 
 /* the moving background: three soft lights drifting, and a little grain */
 .wl-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -23,7 +23,7 @@ body { background: #0e0920; color: #f5f2ff; font-family: 'Plus Jakarta Sans', sy
 .wl-logo.big { width: 12vh; height: 12vh; border-radius: 3.2vh; font-size: 7vh; animation: wlBreathe 3.2s ease-in-out infinite; }
 @keyframes wlBreathe { 50% { transform: scale(1.06); box-shadow: 0 1.6vh 6vh rgba(107,76,240,.7), inset 0 1px 0 rgba(255,255,255,.35); } }
 .wl-brand b { display: block; font-size: 3.5vh; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
-.wl-brand span { font-size: 1.75vh; color: #bdb3e6; font-weight: 600; }
+.wl-brand span { display: block; margin-top: .5vh; line-height: 1.25; font-size: 1.75vh; color: #bdb3e6; font-weight: 600; }
 .wl-live { margin-left: auto; display: flex; align-items: center; gap: .9vw; height: 5.4vh; padding: 0 1.5vw; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font-size: 2vh; font-weight: 700; }
 .wl-live em { font-style: normal; font-variant-numeric: tabular-nums; padding-left: .9vw; border-left: 1px solid rgba(255,255,255,.2); color: #fff; min-width: 4.2em; }
 .wl-dot { width: 1.2vh; height: 1.2vh; border-radius: 50%; background: #ff4f7a; animation: wlPing 1.8s infinite; }
